@@ -67,7 +67,9 @@ import io.github.tutu2652.climbingfinder.core.instagramURL
 import io.github.tutu2652.climbingfinder.core.isAddedByYou
 import io.github.tutu2652.climbingfinder.core.zoneLabel
 import io.github.tutu2652.climbingfinder.core.openState
+import io.github.tutu2652.climbingfinder.core.shortLabel
 import io.github.tutu2652.climbingfinder.core.shortName
+import io.github.tutu2652.climbingfinder.core.upcomingDatedHours
 import io.github.tutu2652.climbingfinder.core.typeLabel
 import io.github.tutu2652.climbingfinder.core.weekdays
 
@@ -176,6 +178,16 @@ fun GymDetailScreen(id: String) {
         section("Opening hours" + if (gym.temporaryHours != null) " (temporary)" else if (gym.hoursAssumed) " (approx)" else "") {
             weekdays.forEachIndexed { i, d ->
                 LabeledRow(d, hours[d]?.let { it[0] + "–" + it[1] } ?: "closed", divider = i > 0, bold = d == model.moment.weekday)
+            }
+        }
+
+        val special = gym.upcomingDatedHours(Moment.now())
+        if (special.isNotEmpty()) {
+            section("Holiday hours") {
+                special.forEachIndexed { i, e ->
+                    LabeledRow(e.day.shortLabel, if (e.hours.size == 2) e.hours[0] + "–" + e.hours[1] else "closed",
+                               divider = i > 0, bold = e.day == model.moment.at(0))
+                }
             }
         }
 

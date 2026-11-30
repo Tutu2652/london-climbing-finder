@@ -18,6 +18,7 @@ import io.github.tutu2652.climbingfinder.core.LogbookBackup
 import io.github.tutu2652.climbingfinder.core.Moment
 import io.github.tutu2652.climbingfinder.core.PriceKind
 import io.github.tutu2652.climbingfinder.core.Pricer
+import io.github.tutu2652.climbingfinder.core.closedAllDay
 import io.github.tutu2652.climbingfinder.core.haversineKm
 import io.github.tutu2652.climbingfinder.core.matchesAC
 import io.github.tutu2652.climbingfinder.core.isAddedByYou
@@ -224,7 +225,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             if (!matchesFilters(g) || g.temporarilyClosed != null || g.outsideLondon) continue
             when (mode) {
                 CheapestMode.DAY -> {
-                    if (g.hours.isNotEmpty() && g.hours[day.weekday] == null) continue   // shut all day, e.g. Mount Palace on Mondays
+                    if (g.closedAllDay(day)) continue   // shut all day, e.g. Mount Palace on Mondays or Christmas
                     val b = pricer.bestOnDay(g, day, concession) ?: continue
                     val seen = mutableSetOf(key(b.price))
                     val alts = mutableListOf<DealOption>()

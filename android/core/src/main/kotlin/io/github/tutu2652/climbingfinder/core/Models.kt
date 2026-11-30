@@ -114,6 +114,11 @@ data class Gym(
     val restrictedSlots: List<MagicSlot> = emptyList(),
     /** One-off events (comps, watch parties). Each hides itself once its day has passed. */
     val events: List<GymEvent> = emptyList(),
+    /**
+     * Hours on particular dates ("2026-12-24"), such as Christmas: [open, close], or an empty
+     * list when shut. They win over the normal week on those dates.
+     */
+    val dateHours: Map<String, List<String>> = emptyMap(),
 ) {
     companion object {
         fun from(o: JsonObject): Gym {
@@ -181,8 +186,15 @@ data class Gym(
                 restrictedSlots = o.objects("restricted_slots")
                     .mapNotNull { runCatching { MagicSlot.from(it) }.getOrNull() }.filter { it.isRestricted },
                 events = o.objects("events").mapNotNull { runCatching { GymEvent.from(it) }.getOrNull() },
+                dateHours = dateHoursFrom(o.obj("date_hours")),
             )
         }
+
+        /** {"2026-12-24": [], "2026-12-26": ["10:00", "18:00"]}; malformed entries are dropped. */
+        private fun dateHoursFrom(o: JsonObject?): Map<String, List<String>> = o?.mapNotNull { (date, v) ->
+            val list = (v as? JsonArray)?.map { (it as? JsonPrimitive)?.content ?: return@mapNotNull null }
+            if (list != null && (list.isEmpty() || list.size == 2)) date to list else null
+        }?.toMap() ?: emptyMap()
 
         /** {"Mon": ["08:00", "22:00"], "Tue": null, ...}; days that are null or malformed are closed. */
         private fun hoursFrom(o: JsonObject?): Map<String, List<String>>? = o?.let { obj ->

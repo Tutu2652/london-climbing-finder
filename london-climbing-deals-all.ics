@@ -216,6 +216,7 @@ DTSTAMP:20261126T000000Z
 DTSTART:20240104T070000
 DTEND:20240104T093000
 RRULE:FREQ=WEEKLY;BYDAY=TH
+EXDATE:20261224T070000,20261231T070000
 SUMMARY:Mile End £5
 DESCRIPTION:super off-peak: £5.00. Not valid on bank holidays. https://ww
  w.mileendwall.org.uk/memberships-and-entries
@@ -227,6 +228,7 @@ DTSTAMP:20261126T000000Z
 DTSTART:20240105T070000
 DTEND:20240105T093000
 RRULE:FREQ=WEEKLY;BYDAY=FR
+EXDATE:20261225T070000,20270101T070000
 SUMMARY:Mile End £5
 DESCRIPTION:super off-peak: £5.00. Not valid on bank holidays. https://ww
  w.mileendwall.org.uk/memberships-and-entries
@@ -249,6 +251,7 @@ DTSTAMP:20261126T000000Z
 DTSTART;VALUE=DATE:20240105
 DTEND;VALUE=DATE:20240106
 RRULE:FREQ=WEEKLY;BYDAY=FR
+EXDATE;VALUE=DATE:20261225
 SUMMARY:Mile End £7 Student
 DESCRIPTION:Student Saver (concession): £7.00. Students/concession only (
  ID). https://www.mileendwall.org.uk/memberships-and-entries

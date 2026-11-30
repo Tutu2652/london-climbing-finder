@@ -1115,6 +1115,15 @@
           "20:00"
         ]
       },
+      "date_hours": {
+        "2026-12-24": [],
+        "2026-12-25": [],
+        "2026-12-26": ["10:00", "18:00"],
+        "2026-12-27": ["10:00", "18:00"],
+        "2026-12-31": ["10:00", "18:00"],
+        "2027-01-01": ["10:00", "18:00"]
+      },
+      "date_hours_source": "in-gym board (Holiday opening hours), seen 2026-11-26; 21-23 and 28-30 Dec normal hours",
       "hours_assumed": false,
       "instagram": "mileendclimbing",
       "events_url": "https://www.mileendwall.org.uk/index.php/socials-and-events",

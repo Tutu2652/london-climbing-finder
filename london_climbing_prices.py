@@ -213,6 +213,21 @@ def _in_window(day_name, minutes, window):
     return _to_minutes(window["start"]) <= minutes < _to_minutes(window["end"])
 
 
+def dated_hours(gym, date):
+    """Hours on a date the gym has set apart in `date_hours` (Christmas, say):
+    [open, close], [] when it is shut that day, or None when its normal week applies."""
+    return (gym.get("date_hours") or {}).get(date.isoformat())
+
+
+def hours_on(gym, date):
+    """[open, close] on this date, or None if the gym is shut (or lists no hours)."""
+    d = dated_hours(gym, date)
+    if d is not None:
+        return d or None
+    h = gym.get("temporary_hours") or gym.get("hours") or {}
+    return h.get(WEEKDAYS[date.weekday()])
+
+
 def _offpeak_windows(gym):
     """offpeak_window may be a single object, a list of objects, or None."""
     w = gym.get("offpeak_window")
@@ -232,6 +247,10 @@ def applicable_price(gym, when, concession=False, bank_holiday=None):
     day_name = WEEKDAYS[when.weekday()]
     minutes = when.hour * 60 + when.minute
     payg = gym["payg"]
+    # On a date with dated hours, a price only counts while the gym is open.
+    dated = dated_hours(gym, when.date())
+    if dated is not None and not (dated and _to_minutes(dated[0]) <= minutes < _to_minutes(dated[1])):
+        return (None, None)
     if bank_holiday is None:
         is_bh = is_bank_holiday(when) is True  # None (unknown) is treated as not-BH
     else:
@@ -390,9 +409,12 @@ def week_bands(gym, concession=False, step=15):
 
 def closed_all_day(gym, date):
     """True when the gym is temporarily closed, or lists opening hours but none for this
-    weekday (e.g. Mount Palace on Mondays)."""
+    weekday (e.g. Mount Palace on Mondays). Dated hours win over the normal week."""
     if gym.get("temporarily_closed"):
         return True
+    dated = dated_hours(gym, date)
+    if dated is not None:
+        return not dated
     hours = gym.get("hours") or {}
     return bool(hours) and not hours.get(WEEKDAYS[date.weekday()])
 
@@ -438,13 +460,38 @@ def hours_summary(gym):
     return "; ".join(parts) + (" (approx)" if gym.get("hours_assumed") else "")
 
 
+def dated_hours_summary(gym, today, days=60):
+    """Dated hours from today to `days` ahead, runs of days with the same hours merged:
+    "24-25 Dec closed; 26-27 Dec 10:00-18:00". None if there are none."""
+    end = today + dt.timedelta(days=days)
+    items = sorted((dt.date.fromisoformat(k), v) for k, v in (gym.get("date_hours") or {}).items())
+    items = [(d, v) for d, v in items if today <= d <= end]
+    runs = []
+    for d, v in items:
+        if runs and runs[-1][1] + dt.timedelta(days=1) == d and runs[-1][2] == v:
+            runs[-1][1] = d
+        else:
+            runs.append([d, d, v])
+    if not runs:
+        return None
+
+    def day(d, with_month):
+        return "%d %s" % (d.day, d.strftime("%b")) if with_month else str(d.day)
+
+    parts = []
+    for a, b, v in runs:
+        span = day(a, True) if a == b else "%s-%s" % (day(a, a.month != b.month), day(b, True))
+        parts.append("%s %s" % (span, ("%s-%s" % (v[0], v[1])) if v else "closed"))
+    return "; ".join(parts)
+
+
 def open_state(gym, when):
     if gym.get("temporarily_closed"):
         return "temporarily closed"
     h = gym.get("temporary_hours") or gym.get("hours")
-    if not h:
+    if not h and dated_hours(gym, when.date()) is None:
         return None
-    t = h.get(WEEKDAYS[when.weekday()])
+    t = hours_on(gym, when.date())
     mins = when.hour * 60 + when.minute
     if not t:
         return "closed today"
@@ -987,6 +1034,9 @@ def cmd_price(data, args):
         st = open_state(gym, when)
         print("  hours%s: %s%s" % (" (temporary)" if gym.get("temporary_hours") else "",
                                    hours_summary(gym), ("  [%s]" % st) if st else ""))
+    special = dated_hours_summary(gym, when.date())
+    if special:
+        print("  holiday hours: %s" % special)
     mem = gym.get("membership") or {}
     if mem.get("full_monthly") is not None:
         c = mem.get("concession_monthly")
@@ -1201,6 +1251,9 @@ def main(argv=None):
                 print("      %s" % fac)
             if hours_summary(gym):
                 print("      hours: %s" % hours_summary(gym))
+            special = dated_hours_summary(gym, dt.date.today())
+            if special:
+                print("      holiday hours: %s" % special)
     elif args.cmd == "memberships":
         print("\nMemberships (full / concession per month) and multi-visit passes\n%s" % ("-" * 64))
         rows = sorted(data["gyms"],

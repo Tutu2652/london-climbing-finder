@@ -34,6 +34,8 @@ TEST_DATES = [
     "2026-07-11",  # Sat
     "2026-07-12",  # Sun
     "2026-08-31",  # Mon, bank holiday
+    "2026-12-24",  # Thu, Mile End shut (date_hours)
+    "2026-12-31",  # Thu, Mile End 10:00-18:00 (date_hours)
 ]
 
 
@@ -97,6 +99,40 @@ class GoldenTests(unittest.TestCase):
         self.assertEqual(self.price("arch_bermondsey", "2026-07-08", "12:00")[0], 15.0)
         self.assertEqual(self.price("arch_bermondsey", "2026-07-08", "19:30")[0], 15.0)
 
+    def dated(self, date_hours):
+        g = copy.deepcopy(GYM["mileend"])
+        g["date_hours"] = date_hours
+        return g
+
+    def test_dated_closed_day_has_no_price(self):
+        g = self.dated({"2026-07-08": []})
+        day = dt.date(2026, 7, 8)
+        self.assertTrue(LCP.closed_all_day(g, day))
+        self.assertIsNone(LCP.best_on_day(g, day))
+        self.assertEqual(LCP.open_state(g, dt.datetime(2026, 7, 8, 12, 0)), "closed today")
+        # The days either side keep the normal week.
+        self.assertFalse(LCP.closed_all_day(g, dt.date(2026, 7, 7)))
+
+    def test_dated_short_day_prices_only_open_hours(self):
+        # Mile End's £5 super off-peak runs 07:00-09:30; on a 10:00-18:00 day it can't be had.
+        g = self.dated({"2026-07-08": ["10:00", "18:00"]})
+        self.assertEqual(LCP.applicable_price(g, dt.datetime(2026, 7, 8, 8, 0)), (None, None))
+        best = LCP.best_on_day(g, dt.date(2026, 7, 8))
+        self.assertNotEqual(best["price"], 5.0)
+        self.assertEqual(best["when"], "10:00-18:00")
+        self.assertEqual(LCP.open_state(g, dt.datetime(2026, 7, 8, 9, 0)), "opens 10:00")
+        self.assertEqual(LCP.hours_on(g, dt.date(2026, 7, 8)), ["10:00", "18:00"])
+
+    def test_dated_hours_summary_merges_runs(self):
+        g = self.dated({"2026-12-24": [], "2026-12-25": [], "2026-12-26": ["10:00", "18:00"],
+                        "2026-12-31": ["10:00", "18:00"], "2027-01-01": ["10:00", "18:00"],
+                        "2027-06-01": []})
+        self.assertEqual(LCP.dated_hours_summary(g, dt.date(2026, 12, 1)),
+                         "24-25 Dec closed; 26 Dec 10:00-18:00; 31 Dec-1 Jan 10:00-18:00")
+        self.assertEqual(LCP.dated_hours_summary(g, dt.date(2026, 12, 26)),
+                         "26 Dec 10:00-18:00; 31 Dec-1 Jan 10:00-18:00")
+        self.assertIsNone(LCP.dated_hours_summary(g, dt.date(2027, 1, 2)))
+
     def test_best_on_day_reports_window(self):
         best = LCP.best_on_day(GYM["mileend"], dt.date(2026, 7, 8))
         self.assertEqual(best["price"], 5.0)
@@ -131,6 +167,8 @@ class GoldenTests(unittest.TestCase):
         for iso in TEST_DATES:
             date = dt.date.fromisoformat(iso)
             for g in DATA["gyms"]:
+                if LCP.closed_all_day(g, date):
+                    continue
                 self.assertIsNotNone(
                     LCP.best_on_day(g, date),
                     "%s has no achievable price on %s" % (g["id"], iso))
@@ -389,6 +427,21 @@ class DataValidation(unittest.TestCase):
                 for t in (s["start"], s["end"]):
                     self.assertRegex(t, r"^\d\d:\d\d$", where)
 
+    def test_date_hours_shape(self):
+        for g in DATA["gyms"]:
+            if "date_hours" not in g:
+                continue
+            self.assertTrue(g.get("date_hours_source"), g["id"] + ": set date_hours_source")
+            for iso, h in g["date_hours"].items():
+                where = "%s date_hours %s" % (g["id"], iso)
+                dt.date.fromisoformat(iso)
+                self.assertIsInstance(h, list, where)
+                self.assertIn(len(h), (0, 2), where + ": [] for shut, or [open, close]")
+                for t in h:
+                    self.assertRegex(t, r"^\d\d:\d\d$", where)
+                if h:
+                    self.assertLess(h[0], h[1], where + ": opens before it closes")
+
     def test_events_shape(self):
         for g in DATA["gyms"]:
             for e in g.get("events", []):
@@ -606,6 +659,19 @@ class DealCalendar(unittest.TestCase):
         titles = self.titles(data)
         self.assertEqual(titles.count("%s £11 Student" % font[0]["calendar_name"]), 5)
         self.assertEqual(titles.count("Font £10.50 Student"), 7)
+
+    def test_dated_closures_skip_calendar_days(self):
+        data = copy.deepcopy(self.raw)
+        g = [x for x in data["gyms"] if x["id"] == "mileend"][0]
+        g["date_hours"] = {"2026-07-08": [], "2026-07-09": ["10:00", "18:00"]}
+        ics = self.sync.build_ics(data, "all")
+        # Shut Wednesday: no super off-peak, no Student Saver.
+        self.assertIn("EXDATE:20260708T070000", ics)
+        self.assertIn("EXDATE;VALUE=DATE:20260708", ics)
+        # Thursday opens at 10:00, after the 07:00-09:30 slot.
+        self.assertIn("EXDATE:20260709T070000", ics)
+        self.assertNotIn("EXDATE", self.sync.build_ics(
+            {**self.raw, "gyms": [x for x in self.raw["gyms"] if "date_hours" not in x]}, "all"))
 
 
 if __name__ == "__main__":

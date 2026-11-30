@@ -73,6 +73,9 @@ struct Gym: Decodable, Identifiable, Hashable {
     /// A temporary note such as reduced hours, with the hours that apply meanwhile.
     let notice: String?
     let temporaryHours: [String: [String]]?
+    /// Hours on particular dates ("2026-12-24"), such as Christmas: [open, close], or [] when
+    /// shut. They win over the normal week on those dates.
+    let dateHours: [String: [String]]
     /// The gym's bouldering colours, easiest first, from its grade chart; empty if it doesn't grade by colour.
     let colourGrades: [ColourGrade]
     /// Cheap slots only some climbers can get (women+ sessions, local residents). Priced only
@@ -90,6 +93,7 @@ struct Gym: Decodable, Identifiable, Hashable {
         case hoursAssumed = "hours_assumed", instagram, eventsURL = "events_url", classesURL = "classes_url"
         case classInfo = "class_info", routeSettingURL = "route_setting_url", socials, ac, acNote = "ac_note"
         case logo, logoBackground = "logo_background", about, temporarilyClosed = "temporarily_closed", notice, temporaryHours = "temporary_hours"
+        case dateHours = "date_hours"
         case colourGrades = "colour_grades"
         case restrictedSlots = "restricted_slots", events
     }
@@ -145,6 +149,9 @@ struct Gym: Decodable, Identifiable, Hashable {
         temporarilyClosed = try c.decodeIfPresent(String.self, forKey: .temporarilyClosed)
         notice = try c.decodeIfPresent(String.self, forKey: .notice)
         temporaryHours = try c.decodeIfPresent([String: [String]].self, forKey: .temporaryHours)
+        // A malformed entry is dropped rather than failing the whole gym.
+        dateHours = ((try? c.decodeIfPresent([String: [String]].self, forKey: .dateHours)) ?? nil)?
+            .filter { $0.value.isEmpty || $0.value.count == 2 } ?? [:]
         logo = try c.decodeIfPresent(String.self, forKey: .logo)
         logoBackground = try c.decodeIfPresent(String.self, forKey: .logoBackground)
         // A colour whose range can't be read is still offered, without a range.

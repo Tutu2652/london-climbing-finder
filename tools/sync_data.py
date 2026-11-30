@@ -126,6 +126,25 @@ def first_weekday_on_or_after(anchor, day_name):
     return anchor + dt.timedelta(days=delta)
 
 
+def closed_dates(gyms, slot, day, start_date):
+    """Dates on this weekday, from start_date on, when dated hours (date_hours, e.g.
+    Christmas) mean none of the gyms is open during the slot. The calendar skips them."""
+    dates = set()
+    for g in gyms:
+        for iso in (g.get("date_hours") or {}):
+            d = dt.date.fromisoformat(iso)
+            if d >= start_date and WEEKDAYS[d.weekday()] == day:
+                dates.add(d)
+
+    def open_during(g, iso):
+        h = (g.get("date_hours") or {}).get(iso)
+        if h is None:
+            return True   # normal hours that day
+        return bool(h) and slot["start"] < h[1] and slot["end"] > h[0]
+
+    return sorted(d for d in dates if not any(open_during(g, d.isoformat()) for g in gyms))
+
+
 def slot_events(gyms, slot, variant, counter, dtstamp):
     """One VEVENT per recurrence day of a magic slot.
 
@@ -183,6 +202,13 @@ def slot_events(gyms, slot, variant, counter, dtstamp):
             lines.append("DTEND:%sT%s00" %
                          (start_date.strftime("%Y%m%d"), slot["end"].replace(":", "")))
         lines.append("RRULE:FREQ=WEEKLY;BYDAY=%s" % ICAL_DAY[day])
+        skip = closed_dates(gyms, slot, day, start_date)
+        if skip:
+            if all_day:
+                lines.append("EXDATE;VALUE=DATE:%s" % ",".join(d.strftime("%Y%m%d") for d in skip))
+            else:
+                lines.append("EXDATE:%s" % ",".join(
+                    "%sT%s00" % (d.strftime("%Y%m%d"), slot["start"].replace(":", "")) for d in skip))
         lines.append("SUMMARY:%s" % ics_escape(title))
         lines.append("DESCRIPTION:%s" % ics_escape(description))
         if location:

@@ -3,6 +3,7 @@ package io.github.tutu2652.climbingfinder.core
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -85,6 +86,41 @@ data class Eligibility(val women: Boolean = false, val postcode: String = "") {
     }
 }
 
+/**
+ * Hours on a date set apart in `date_hours` (Christmas, say): [open, close], an empty list when
+ * the gym is shut that day, or null when its normal week applies.
+ */
+fun Gym.datedHours(date: Moment): List<String>? = dateHours[date.ymd]
+
+/** [open, close] on this date, or null if the gym is shut (or lists no hours). */
+fun Gym.hoursOn(date: Moment): List<String>? {
+    datedHours(date)?.let { return it.takeIf { h -> h.size == 2 } }
+    return (temporaryHours ?: hours)[date.weekday]?.takeIf { it.size == 2 }
+}
+
+/**
+ * Shut all day: temporarily closed, shut by dated hours, or no normal hours that weekday
+ * (e.g. Mount Palace on Mondays). Dated hours win over the normal week.
+ */
+fun Gym.closedAllDay(date: Moment): Boolean {
+    if (temporarilyClosed != null) return true
+    datedHours(date)?.let { return it.size != 2 }
+    return hours.isNotEmpty() && hours[date.weekday] == null
+}
+
+/** One entry of `date_hours`: the day and its [open, close], or an empty list when shut. */
+data class DatedHours(val day: Moment, val hours: List<String>)
+
+/** Dated hours from `today` to `days` ahead, in date order. */
+fun Gym.upcomingDatedHours(today: Moment, days: Long = 60): List<DatedHours> {
+    val from = today.ymd
+    val to = today.plusDays(days).ymd
+    return dateHours.keys.sorted().filter { it in from..to }.mapNotNull { k ->
+        val p = k.split("-").mapNotNull { it.toIntOrNull() }
+        if (p.size == 3) DatedHours(Moment(p[0], p[1], p[2]), dateHours.getValue(k)) else null
+    }
+}
+
 /** Every cheap slot this climber can get: the open ones plus restricted ones they qualify for. */
 fun Gym.slots(e: Eligibility): List<MagicSlot> = magicSlots + restrictedSlots.filter { e.allows(it) }
 
@@ -98,6 +134,11 @@ data class Pricer(val bankHolidays: Set<String> = emptySet(), val eligibility: E
         val mins = `when`.minutes
         val p = gym.payg
         val bh = isBankHoliday(`when`)
+        // On a date with dated hours, a price only counts while the gym is open.
+        val dated = gym.datedHours(`when`)
+        if (dated != null && !(dated.size == 2 && toMin(dated[0]) <= mins && mins < toMin(dated[1]))) {
+            return PriceResult(null, "no data", PriceKind.NONE)
+        }
         var bestMagic: Pair<Double, String>? = null
         for (s in gym.slots(eligibility)) {
             if (!inWindow(day, mins, s.days, s.start, s.end)) continue
@@ -153,9 +194,13 @@ data class Pricer(val bankHolidays: Set<String> = emptySet(), val eligibility: E
         val day = `when`.weekday
         val bh = isBankHoliday(`when`)
         val p = gym.payg
+        // On a date with dated hours, deals that fall outside the opening hours are dropped.
+        val dated = gym.datedHours(`when`)
+        fun fits(start: String, end: String) = dated == null || (dated.size == 2 && start < dated[1] && end > dated[0])
         val opts = mutableListOf<DealOption>()
         for (s in gym.slots(eligibility)) {
             if (day !in s.days) continue
+            if (!fits(s.start, s.end)) continue
             if (s.months != null && `when`.month !in s.months) continue
             if (s.exceptBankHolidays && bh) continue
             if (s.isConcession && !conc) continue
@@ -167,7 +212,7 @@ data class Pricer(val bankHolidays: Set<String> = emptySet(), val eligibility: E
         val concOnly = wins.any { it.concessionOnly }
         var off = if (conc) (p.concessionOffpeak ?: p.adultOffpeak) else p.adultOffpeak
         if (!conc && concOnly) off = null
-        if (w != null && off != null) opts.add(DealOption(off, "off-peak", w.start + "-" + w.end))
+        if (w != null && off != null && fits(w.start, w.end)) opts.add(DealOption(off, "off-peak", w.start + "-" + w.end))
         return opts.sortedBy { it.price }   // stable, like the Swift and JS
     }
 
@@ -200,6 +245,10 @@ fun Moment.plusDays(n: Long): Moment {
     return Moment(d.year, d.monthValue, d.dayOfMonth, minutes)
 }
 
+/** "Thu 24 Dec". */
+val Moment.shortLabel: String
+    get() = LocalDate.of(year, month, day).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK))
+
 /** Monday to Sunday of the week this day falls in, each at midnight. */
 val Moment.week: List<Moment> get() = (0..6).map { plusDays((it - weekdayIndex).toLong()).at(0) }
 
@@ -208,7 +257,7 @@ val Moment.week: List<Moment> get() = (0..6).map { plusDays((it - weekdayIndex).
  * Mirrors `week_bands` in london_climbing_prices.py, but for a real date.
  */
 fun Pricer.dayBands(gym: Gym, date: Moment, conc: Boolean, step: Int = 15): List<PriceBand> {
-    val t = (gym.temporaryHours ?: gym.hours)[date.weekday]?.takeIf { it.size == 2 } ?: return emptyList()
+    val t = gym.hoursOn(date) ?: return emptyList()
     val closes = toMin(t[1])
     val bands = mutableListOf<PriceBand>()
     var m = toMin(t[0])
@@ -270,9 +319,8 @@ val Gym.brandRank: Int get() = if (brand == "London Climbing Centres") 0 else if
 
 fun Gym.openState(`when`: Moment): OpenState? {
     if (temporarilyClosed != null) return OpenState(false, "temporarily closed")
-    val hours = temporaryHours ?: this.hours
-    if (hours.isEmpty()) return null
-    val t = hours[`when`.weekday] ?: return OpenState(false, "closed today")
+    if ((temporaryHours ?: hours).isEmpty() && datedHours(`when`) == null) return null
+    val t = hoursOn(`when`) ?: return OpenState(false, "closed today")
     val o = toMin(t[0])
     val c = toMin(t[1])
     if (`when`.minutes < o) return OpenState(false, "opens " + t[0])

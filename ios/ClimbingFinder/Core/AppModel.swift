@@ -267,7 +267,7 @@ final class AppModel {
         for g in data.gyms where matchesFilters(g) && g.temporarilyClosed == nil && !g.outsideLondon {
             switch mode {
             case .day:
-                if !g.hours.isEmpty && g.hours[dayMoment.weekday] == nil { continue }   // shut all day, e.g. Mount Palace on Mondays
+                if g.closedAllDay(dayMoment) { continue }   // shut all day, e.g. Mount Palace on Mondays or Christmas
                 guard let b = pricer.bestOnDay(g, dayMoment, conc: concession) else { continue }
                 var seen: Set<String> = [String(format: "%.2f", b.price)], alts: [DealOption] = []
                 for o in pricer.slotsOnDay(g, dayMoment, conc: concession) {

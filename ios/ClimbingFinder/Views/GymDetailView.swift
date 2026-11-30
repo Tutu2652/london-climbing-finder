@@ -137,6 +137,16 @@ struct GymDetailView: View {
                 }
             }
 
+            let special = gym.upcomingDatedHours(from: Moment(Date()))
+            if !special.isEmpty {
+                Section("Holiday hours") {
+                    ForEach(special, id: \.day) { e in
+                        LabeledContent(e.day.shortLabel, value: e.hours.count == 2 ? e.hours[0] + "–" + e.hours[1] : "closed")
+                            .fontWeight(e.day == model.moment.at(0) ? .semibold : .regular)
+                    }
+                }
+            }
+
             Section("Facilities") {
                 if let f = gym.facilities { Text(f).font(.callout) }
                 if let ac = gym.acNote {

@@ -99,8 +99,43 @@ struct Eligibility: Equatable {
 }
 
 extension Gym {
+    /// Hours on a date set apart in `date_hours` (Christmas, say): [open, close], [] when the
+    /// gym is shut that day, or nil when its normal week applies.
+    func datedHours(_ date: Moment) -> [String]? { dateHours[date.ymd] }
+
+    /// [open, close] on this date, or nil if the gym is shut (or lists no hours).
+    func hoursOn(_ date: Moment) -> [String]? {
+        if let d = datedHours(date) { return d.count == 2 ? d : nil }
+        guard let t = (temporaryHours ?? hours)[date.weekday], t.count == 2 else { return nil }
+        return t
+    }
+
+    /// Shut all day: temporarily closed, shut by dated hours, or no normal hours that weekday
+    /// (e.g. Mount Palace on Mondays). Dated hours win over the normal week.
+    func closedAllDay(_ date: Moment) -> Bool {
+        if temporarilyClosed != nil { return true }
+        if let d = datedHours(date) { return d.count != 2 }
+        return !hours.isEmpty && hours[date.weekday] == nil
+    }
+
+    /// Dated hours from `today` to `days` ahead, in date order.
+    func upcomingDatedHours(from today: Moment, days: Int = 60) -> [DatedHours] {
+        let from = today.ymd, to = today.adding(days: days).ymd
+        return dateHours.keys.sorted().filter { $0 >= from && $0 <= to }.compactMap { k in
+            let p = k.split(separator: "-").compactMap { Int($0) }
+            guard p.count == 3 else { return nil }
+            return DatedHours(day: Moment(year: p[0], month: p[1], day: p[2]), hours: dateHours[k]!)
+        }
+    }
+
     /// Every cheap slot this climber can get: the open ones plus restricted ones they qualify for.
     func slots(_ e: Eligibility) -> [MagicSlot] { magicSlots + restrictedSlots.filter(e.allows) }
+}
+
+/// One entry of `date_hours`: the day and its [open, close], or [] when shut.
+struct DatedHours: Hashable {
+    let day: Moment
+    let hours: [String]
 }
 
 /// Holds the bank-holiday set and the climber's eligibility the pricing consults.
@@ -113,6 +148,10 @@ struct Pricer {
     func applicable(_ gym: Gym, _ when: Moment, conc: Bool) -> PriceResult {
         let day = when.weekday, mins = when.minutes, p = gym.payg
         let bh = isBankHoliday(when)
+        // On a date with dated hours, a price only counts while the gym is open.
+        if let d = gym.datedHours(when), !(d.count == 2 && toMin(d[0]) <= mins && mins < toMin(d[1])) {
+            return PriceResult(price: nil, label: "no data", kind: .none)
+        }
         var bestMagic: (Double, String)?
         for s in gym.slots(eligibility) where inWindow(day, mins, days: s.days, start: s.start, end: s.end) {
             if let months = s.months, !months.contains(when.month) { continue }
@@ -161,8 +200,14 @@ struct Pricer {
     /// Every distinct deal option on the day (magic slots + off-peak), cheapest first.
     func slotsOnDay(_ gym: Gym, _ when: Moment, conc: Bool) -> [DealOption] {
         let day = when.weekday, bh = isBankHoliday(when), p = gym.payg
+        // On a date with dated hours, deals that fall outside the opening hours are dropped.
+        let dated = gym.datedHours(when)
+        let fits = { (start: String, end: String) -> Bool in
+            guard let d = dated else { return true }
+            return d.count == 2 && start < d[1] && end > d[0]
+        }
         var opts: [DealOption] = []
-        for s in gym.slots(eligibility) where s.days.contains(day) {
+        for s in gym.slots(eligibility) where s.days.contains(day) && fits(s.start, s.end) {
             if let months = s.months, !months.contains(when.month) { continue }
             if s.exceptBankHolidays && bh { continue }
             if s.isConcession && !conc { continue }
@@ -174,7 +219,7 @@ struct Pricer {
         let concOnly = wins.contains { $0.concessionOnly }
         var off = conc ? (p.concessionOffpeak ?? p.adultOffpeak) : p.adultOffpeak
         if !conc && concOnly { off = nil }
-        if let w, let off { opts.append(DealOption(price: off, label: "off-peak", when: w.start + "-" + w.end)) }
+        if let w, let off, fits(w.start, w.end) { opts.append(DealOption(price: off, label: "off-peak", when: w.start + "-" + w.end)) }
         return opts.enumerated().sorted { ($0.element.price, $0.offset) < ($1.element.price, $1.offset) }.map(\.element)
     }
 
@@ -215,6 +260,16 @@ extension Moment {
         return Moment(year: d.year!, month: d.month!, day: d.day!, minutes: minutes)
     }
 
+    /// "Thu 24 Dec".
+    var shortLabel: String {
+        var c = DateComponents(); c.year = year; c.month = month; c.day = day; c.hour = 12
+        let cal = Calendar.london
+        let f = DateFormatter()
+        f.calendar = cal; f.timeZone = cal.timeZone; f.locale = cal.locale
+        f.dateFormat = "EEE d MMM"
+        return f.string(from: cal.date(from: c)!)
+    }
+
     /// Monday to Sunday of the week this day falls in, each at midnight.
     var week: [Moment] { (0..<7).map { adding(days: $0 - weekdayIndex).at(0) } }
 }
@@ -223,7 +278,7 @@ extension Pricer {
     /// The day's opening hours split into bands of one price each; empty if the gym is shut.
     /// Mirrors `week_bands` in london_climbing_prices.py, but for a real date.
     func dayBands(_ gym: Gym, _ date: Moment, conc: Bool, step: Int = 15) -> [PriceBand] {
-        guard let t = (gym.temporaryHours ?? gym.hours)[date.weekday], t.count == 2 else { return [] }
+        guard let t = gym.hoursOn(date) else { return [] }
         let closes = toMin(t[1])
         var bands: [PriceBand] = []
         for m in stride(from: toMin(t[0]), to: closes, by: step) {
@@ -302,9 +357,8 @@ extension Gym {
 
     func openState(_ when: Moment) -> OpenState? {
         if temporarilyClosed != nil { return OpenState(open: false, text: "temporarily closed") }
-        let hours = temporaryHours ?? self.hours
-        if hours.isEmpty { return nil }
-        guard let t = hours[when.weekday] else { return OpenState(open: false, text: "closed today") }
+        if (temporaryHours ?? hours).isEmpty && datedHours(when) == nil { return nil }
+        guard let t = hoursOn(when) else { return OpenState(open: false, text: "closed today") }
         let o = toMin(t[0]), c = toMin(t[1])
         if when.minutes < o { return OpenState(open: false, text: "opens " + t[0]) }
         if when.minutes >= c { return OpenState(open: false, text: "closed") }

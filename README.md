@@ -203,6 +203,19 @@ Each `limited_promotions` entry has an `expires` date (`YYYY-MM-DD`) or `null`.
   `start`, `end`, `details`, `url` and `price`, plus a required `title` and `source`.
   Every copy hides an event the day after it ends, so past ones can stay in the file.
 
+### Holiday hours
+
+`date_hours` holds opening hours for particular dates, such as Christmas:
+`{"2026-12-24": [], "2026-12-26": ["10:00", "18:00"]}`. An empty list means shut that day.
+List only the dates that differ from the normal week, and say where they came from in
+`date_hours_source` (a test checks both).
+
+On those dates every copy uses them instead of the normal week: the gym drops out of the
+day's cheapest list when shut, prices only count while it's open (so a 07:00 deal on a
+10:00 opening day disappears), and the deal calendars skip the days. The website, the
+command line and both apps show the dates coming up in the next 60 days as holiday hours.
+Past dates do nothing, so they can stay in the file.
+
 ## Repository layout
 
 | Path | What it is |

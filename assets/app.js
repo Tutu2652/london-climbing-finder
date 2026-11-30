@@ -19,12 +19,26 @@ function offpeakWindows(gym){ const w=gym.offpeak_window; if(!w) return []; retu
 let BANK_HOLIDAYS=null; // Set of "YYYY-MM-DD" (England & Wales), loaded from gov.uk
 const ymd = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 function isBH(when){ return BANK_HOLIDAYS ? BANK_HOLIDAYS.has(ymd(when)) : false; }
+// Hours on a date the gym has set apart in date_hours (Christmas, say): [open, close],
+// [] when it is shut that day, or undefined when its normal week applies.
+function datedHours(g, when){ return (g.date_hours||{})[ymd(when)]; }
+// [open, close] on this date, or null if the gym is shut (or lists no hours).
+function hoursOn(g, when){
+  const d=datedHours(g,when);
+  if(d!==undefined) return d.length===2?d:null;
+  const h=g.temporary_hours||g.hours||{};
+  return h[WD[(when.getDay()+6)%7]]||null;
+}
 
 function applicable(gym, when, conc){
   const day = WD[(when.getDay()+6)%7];           // JS Sun=0 -> our Mon=0
   const mins = when.getHours()*60 + when.getMinutes();
   const p = gym.payg;
   const bh = isBH(when);
+  // On a date with dated hours, a price only counts while the gym is open.
+  const dated = datedHours(gym, when);
+  if(dated!==undefined && !(dated.length===2 && toMin(dated[0])<=mins && mins<toMin(dated[1])))
+    return {price:null,label:"no data",kind:"none"};
   // magic slots
   let bestMagic=null;
   for(const s of (gym.magic_slots||[])){
@@ -86,14 +100,17 @@ function slotsOnDay(gym, when, conc){
     if(/concession/i.test(lbl) && !conc) return;
     const allday = s.start==='00:00' && s.end==='23:59';
     opts.push({price:s.price, label:lbl.replace(' (concession)',''),
-               when: allday?'any time':(s.start+'-'+s.end)+(s.prebook?' (pre-book)':'')});
+               when: allday?'any time':(s.start+'-'+s.end)+(s.prebook?' (pre-book)':''), start:s.start, end:s.end});
   });
   const wins=offpeakWindows(gym);
   const w=wins.find(x=>x.days && x.days.includes(day) && !(x.except_bank_holidays && bh));
   const concOnly=wins.some(x=>x.concession_only);
   let off = conc ? (p.concession_offpeak ?? p.adult_offpeak) : p.adult_offpeak;
   if(!conc && concOnly) off=null;
-  if(w && off!=null) opts.push({price:off, label:'off-peak', when:w.start+'-'+w.end});
+  if(w && off!=null) opts.push({price:off, label:'off-peak', when:w.start+'-'+w.end, start:w.start, end:w.end});
+  // On a date with dated hours, drop deals that fall outside the opening hours.
+  const dated=datedHours(gym,when);
+  if(dated!==undefined) opts=opts.filter(o=>dated.length===2 && o.start<dated[1] && o.end>dated[0]);
   opts.sort((a,b)=>a.price-b.price);
   return opts;
 }
@@ -577,12 +594,34 @@ function hoursSummary(g){
     parts.push(lbl+" "+(cur?cur[0]+"-"+cur[1]:"closed"));
     i=j+1;
   }
-  return parts.join("; ")+(g.temporary_hours?" (temporary)":g.hours_assumed?" (approx)":"");
+  const special=datedHoursSummary(g,new Date());
+  return parts.join("; ")+(g.temporary_hours?" (temporary)":g.hours_assumed?" (approx)":"")
+    +(special?"<br><b>Holiday hours:</b> "+special:"");
+}
+// Dated hours from today to 60 days ahead, runs of days with the same hours merged:
+// "24-25 Dec closed; 26-27 Dec 10:00-18:00". '' if there are none.
+function datedHoursSummary(g, today){
+  const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const from=ymd(today), end=new Date(today.getFullYear(),today.getMonth(),today.getDate()+60);
+  const items=Object.keys(g.date_hours||{}).sort().filter(k=>k>=from && k<=ymd(end));
+  const runs=[];
+  for(const k of items){
+    const [y,m,d]=k.split("-").map(Number), day=new Date(y,m-1,d), v=JSON.stringify(g.date_hours[k]);
+    const last=runs[runs.length-1];
+    if(last && ymd(new Date(last.b.getFullYear(),last.b.getMonth(),last.b.getDate()+1))===k && last.v===v) last.b=day;
+    else runs.push({a:day,b:day,v});
+  }
+  const lbl=(d,withMonth)=>withMonth?d.getDate()+" "+MON[d.getMonth()]:String(d.getDate());
+  return runs.map(r=>{
+    const span = r.a.getTime()===r.b.getTime() ? lbl(r.a,true) : lbl(r.a,r.a.getMonth()!==r.b.getMonth())+"-"+lbl(r.b,true);
+    const h=JSON.parse(r.v);
+    return span+" "+(h.length===2?h[0]+"-"+h[1]:"closed");
+  }).join("; ");
 }
 function openState(g, when){
   if(g.temporarily_closed) return {open:false,txt:'temporarily closed'};
-  const h=g.temporary_hours||g.hours; if(!h) return {open:null,txt:''};
-  const day=WD[(when.getDay()+6)%7], t=h[day];
+  const h=g.temporary_hours||g.hours; if(!h && datedHours(g,when)===undefined) return {open:null,txt:''};
+  const t=hoursOn(g,when);
   const mins=when.getHours()*60+when.getMinutes();
   if(!t) return {open:false,txt:'closed today'};
   const o=toMin(t[0]), c=toMin(t[1]);
@@ -592,7 +631,12 @@ function openState(g, when){
 }
 // A gym that lists opening hours but none for this weekday is shut all day.
 // Temporarily closed gyms (e.g. Rise) are left out of the rankings too.
-function closedAllDay(g, when){ return !!g.temporarily_closed || (!!g.hours && Object.keys(g.hours).length>0 && !g.hours[WD[(when.getDay()+6)%7]]); }
+// Dated hours (date_hours) win over the normal week.
+function closedAllDay(g, when){
+  if(g.temporarily_closed) return true;
+  const d=datedHours(g,when); if(d!==undefined) return d.length!==2;
+  return !!g.hours && Object.keys(g.hours).length>0 && !g.hours[WD[(when.getDay()+6)%7]];
+}
 function openBadge(g, when){
   const s=openState(g,when);
   if(s.open===null) return '';
