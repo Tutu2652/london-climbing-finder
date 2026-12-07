@@ -138,6 +138,21 @@ class GoldenTests(unittest.TestCase):
         self.assertEqual(best["price"], 5.0)
         self.assertIn("07:00", best["when"])
 
+    def test_price_changes_between_samples(self):
+        gym = {"payg": {"adult_peak": 10}, "hours": {"Mon": ["09:07", "10:01"]},
+               "magic_slots": [{"days": ["Mon"], "start": "09:08", "end": "09:29",
+                                "price": 5, "label": "Early deal"},
+                               {"days": ["Mon"], "start": "09:31", "end": "09:34",
+                                "price": 1, "label": "Short deal"}]}
+        # The day ranking samples from midnight. The short deal falls between two samples.
+        day = dt.date(2026, 12, 7)
+        best = LCP.best_on_day(gym, day)
+        self.assertEqual((best["price"], best["when"]), (5, "09:15-09:30"))
+        self.assertEqual(LCP.best_on_day(gym, day, step=1)["when"], "09:31-09:34")
+        # The week grid samples from opening time and clips its last band at closing.
+        self.assertEqual([(b["start"], b["end"], b["price"]) for b in LCP.week_bands(gym)["Mon"]],
+                         [(547, 562, 10), (562, 577, 5), (577, 601, 10)])
+
     def test_week_bands_follow_opening_hours_and_merge_by_price(self):
         gym = {"payg": {"adult_peak": 16.0, "adult_offpeak": 12.0, "concession_peak": 14.0, "concession_offpeak": None},
                "offpeak_window": {"days": ["Mon"], "start": "06:00", "end": "16:00", "except_bank_holidays": True},

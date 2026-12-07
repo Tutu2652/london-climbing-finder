@@ -594,17 +594,16 @@ private struct VideoThumbnail: View {
 private struct VideoPreview: View {
     @Environment(\.dismiss) private var dismiss
     let assetID: String
-    @State private var player: AVPlayer?
-    @State private var failed = false
+    @State private var media = LinkedMediaLoader()
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.black.ignoresSafeArea()
-                if let player {
+                if let player = media.player {
                     VideoPlayer(player: player)
-                } else if failed {
-                    Text("Couldn't load the video. Check your connection if it's in iCloud.")
+                } else if let error = media.error {
+                    Text(error)
                         .foregroundStyle(.white).multilineTextAlignment(.center).padding()
                 } else {
                     ProgressView().tint(.white)
@@ -613,27 +612,7 @@ private struct VideoPreview: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .preferredColorScheme(.dark)
         }
-        .task { load() }
-        .onDisappear { player?.pause() }
-    }
-
-    private func load() {
-        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetID], options: nil).firstObject else {
-            failed = true
-            return
-        }
-        let options = PHVideoRequestOptions()
-        options.isNetworkAccessAllowed = true
-        PHImageManager.default().requestPlayerItem(forVideo: asset, options: options) { item, _ in
-            Task { @MainActor in
-                guard let item else { failed = true; return }
-                // Muted and ambient, so it doesn't stop music playing.
-                try? AVAudioSession.sharedInstance().setCategory(.ambient)
-                let p = AVPlayer(playerItem: item)
-                p.isMuted = true
-                player = p
-                p.play()
-            }
-        }
+        .task(id: assetID) { media.playVideo(assetID, muted: true) }
+        .onDisappear { media.stop() }
     }
 }

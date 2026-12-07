@@ -333,6 +333,32 @@ def cheapest(data, when, concession=False, gym_type=None, zone=None):
     return rows
 
 
+def _price_intervals(gym, date, start, end, step):
+    """Sample once per constant-price interval, on the grid anchored at start."""
+    if step == 0:
+        raise ValueError("step must be nonzero")
+    if start >= end or step < 0:
+        return []
+    boundaries = {start, end}
+
+    def add_boundary(time):
+        minute = _to_minutes(time)
+        if start < minute < end:
+            sample = start + (minute - start + step - 1) // step * step
+            if sample < end:
+                boundaries.add(sample)
+
+    day = WEEKDAYS[date.weekday()]
+    for window in _offpeak_windows(gym) + gym.get("magic_slots", []):
+        if day in window["days"]:
+            add_boundary(window["start"])
+            add_boundary(window["end"])
+    for time in dated_hours(gym, date) or []:
+        add_boundary(time)
+    ordered = sorted(boundaries)
+    return zip(ordered, ordered[1:])
+
+
 def best_on_day(gym, date, concession=False, step=15):
     """
     Scan a whole day and return the cheapest price achievable, the rate label,
@@ -341,29 +367,28 @@ def best_on_day(gym, date, concession=False, step=15):
     """
     base = dt.datetime.combine(date, dt.time(0, 0))
     samples = []
-    for m in range(0, 24 * 60, step):
+    for m, end in _price_intervals(gym, base.date(), 0, 24 * 60, step):
         price, label = applicable_price(gym, base + dt.timedelta(minutes=m), concession)
         if price is not None:
-            samples.append((m, price, label))
+            samples.append((m, end, price, label))
     if not samples:
         return None
-    minp = min(p for _, p, _ in samples)
-    label = next(l for _, p, l in samples if p == minp)
-    # Merge consecutive sample points that hit the minimum price into ranges.
+    minp = min(p for _, _, p, _ in samples)
+    label = next(l for _, _, p, l in samples if p == minp)
     ranges, cur = [], None
-    for m, p, _ in samples:
+    for m, end, p, _ in samples:
         if p == minp:
-            cur = [m, m] if cur is None else [cur[0], m]
+            cur = [m, end] if cur is None else [cur[0], end]
         elif cur:
             ranges.append(cur); cur = None
     if cur:
         ranges.append(cur)
     hhmm = lambda x: "%02d:%02d" % (x // 60, x % 60)
     # "all day" if the min price covers essentially the whole opening spread
-    if len(ranges) == 1 and ranges[0][0] == 0 and ranges[0][1] >= 24 * 60 - step:
+    if ranges == [[0, 24 * 60]]:
         when = "any time"
     else:
-        when = "; ".join("%s-%s" % (hhmm(a), hhmm(min(b + step, 24 * 60 - 1))) for a, b in ranges)
+        when = "; ".join("%s-%s" % (hhmm(a), hhmm(min(b, 24 * 60 - 1))) for a, b in ranges)
     return {"price": minp, "label": label, "when": when}
 
 
@@ -388,13 +413,12 @@ def week_bands(gym, concession=False, step=15):
         opens, closes = (_to_minutes(t) for t in hours[day])
         base = dt.datetime.combine(TYPICAL_WEEK + dt.timedelta(days=i), dt.time(0, 0))
         bands = []
-        for m in range(opens, closes, step):
+        for m, end in _price_intervals(gym, base.date(), opens, closes, step):
             when = base + dt.timedelta(minutes=m)
             price, label = applicable_price(gym, when, concession, bank_holiday=False)
             if price is None:
                 continue
             holiday = applicable_price(gym, when, concession, bank_holiday=True)
-            end = min(m + step, closes)
             last = bands[-1] if bands else None
             if last and last["end"] == m and last["price"] == price and last["label"] == label:
                 last["end"] = end

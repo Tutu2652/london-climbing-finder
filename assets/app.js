@@ -67,25 +67,52 @@ function applicable(gym, when, conc){
   return {price:null,label:"no data",kind:"none"};
 }
 
+// Prices are constant between window boundaries. Snap each change to the first
+// sample that would see it, keeping the same times as the quarter-hour scan.
+function dayPriceBoundaries(gym, date, step){
+  const end=24*60, boundaries=new Set([0,end]);
+  const year=date.getFullYear(), month=date.getMonth(), day=date.getDate();
+  const midnight=new Date(year,month,day), tomorrow=new Date(year,month,day+1);
+  if(midnight.getHours()!==0 || tomorrow-midnight!==end*60000){
+    // Local Date can normalise a nonexistent wall time when the clocks change.
+    for(let m=step;m<end;m+=step) boundaries.add(m);
+  }else{
+    const weekday=WD[(date.getDay()+6)%7];
+    function addBoundary(time){
+      const m=Math.ceil(toMin(time)/step)*step;
+      if(m>0 && m<end) boundaries.add(m);
+    }
+    for(const w of [...offpeakWindows(gym), ...(gym.magic_slots||[])]){
+      if(w.days.includes(weekday)){ addBoundary(w.start); addBoundary(w.end); }
+    }
+    for(const time of datedHours(gym,date)||[]) addBoundary(time);
+  }
+  return [...boundaries].sort((a,b)=>a-b);
+}
+
 function bestOnDay(gym, date, conc, step){
   step=step||15;
-  const samples=[];
-  for(let m=0;m<24*60;m+=step){
-    const w=new Date(date.getFullYear(),date.getMonth(),date.getDate(),Math.floor(m/60),m%60);
+  const boundaries=dayPriceBoundaries(gym,date,step), runs=[];
+  for(let i=0;i<boundaries.length-1;i++){
+    const start=boundaries[i], end=boundaries[i+1];
+    const w=new Date(date.getFullYear(),date.getMonth(),date.getDate(),0,start);
     const r=applicable(gym,w,conc);
-    if(r.price!=null) samples.push([m,r.price,r.label,r.kind]);
+    if(r.price!=null) runs.push({start,end,...r});
   }
-  if(!samples.length) return null;
-  const minp=Math.min(...samples.map(s=>s[1]));
-  const first=samples.find(s=>s[1]===minp);
-  let ranges=[],cur=null;
-  for(const s of samples){ if(s[1]===minp){cur=cur?[cur[0],s[0]]:[s[0],s[0]];} else if(cur){ranges.push(cur);cur=null;} }
-  if(cur) ranges.push(cur);
+  if(!runs.length) return null;
+  const minp=Math.min(...runs.map(r=>r.price));
+  const first=runs.find(r=>r.price===minp);
+  const ranges=[];
+  let current=null;
+  for(const r of runs){
+    if(r.price!==minp){ current=null; continue; }
+    if(current) current.end=r.end;
+    else { current={start:r.start,end:r.end}; ranges.push(current); }
+  }
   const hhmm=x=>String(Math.floor(x/60)).padStart(2,"0")+":"+String(x%60).padStart(2,"0");
-  let when;
-  if(ranges.length===1 && ranges[0][0]===0 && ranges[0][1]>=24*60-step) when="any time";
-  else when=ranges.map(r=>hhmm(r[0])+"-"+hhmm(Math.min(r[1]+step,24*60-1))).join("; ");
-  return {price:minp,label:first[2],kind:first[3],when};
+  const when=ranges.length===1 && ranges[0].start===0 && ranges[0].end===24*60
+    ? "any time" : ranges.map(r=>hhmm(r.start)+"-"+hhmm(Math.min(r.end,24*60-1))).join("; ");
+  return {price:minp,label:first.label,kind:first.kind,when};
 }
 // All the distinct deal options available to `conc` on the given day (magic slots + off-peak),
 // cheapest first. Used to show "also …" alternatives next to the headline cheapest price.
@@ -1211,4 +1238,6 @@ const _views=["cheapest","map","all","students","memberships","promos","classes"
 const _initialTab=(location.hash.slice(1)) || ((window.localStorage&&localStorage.getItem("tab"))||"") || "cheapest";
 initZones(); setNow();
 selectTab(_views.includes(_initialTab)?_initialTab:"cheapest");
-loadBankHolidays(); fbInit();
+loadBankHolidays();
+// Render local prices first. Deferred account scripts are ready at DOMContentLoaded.
+document.addEventListener("DOMContentLoaded",fbInit,{once:true});

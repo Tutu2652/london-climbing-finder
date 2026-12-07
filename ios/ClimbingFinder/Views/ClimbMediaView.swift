@@ -227,8 +227,7 @@ struct ClimbMediaView: View {
         .task {
             guard playVideo, !playedVideo, climb.videoAssetID != nil else { return }
             playedVideo = true
-            videoMedia.autoplay = .muted
-            videoMedia.load(climb.videoAssetID, kind: .video)
+            videoMedia.playVideo(climb.videoAssetID, muted: true)
             fullScreen = .video
         }
         .onChange(of: climb.persistentModelID) {
@@ -276,8 +275,7 @@ extension ClimbMediaView {
 
     /// Plays the other climb's video, with sound if this one had it, and shows that climb underneath.
     private func showVideo(of other: Climb) {
-        videoMedia.autoplay = videoMedia.player?.isMuted == false ? .withSound : .muted
-        videoMedia.load(other.videoAssetID, kind: .video)
+        videoMedia.playVideo(other.videoAssetID, muted: videoMedia.videoMuted)
         showClimb?(other)
     }
 }
@@ -365,9 +363,12 @@ private struct LinkedMediaSection: View {
             if let player = media.player {
                 // Tap it for the controls, which include iOS's own full-screen button.
                 InlineVideoPlayer(player: player, media: media).frame(height: 260)
+                if let assetID {
+                    VideoTrimButton(assetID: assetID, player: player, saved: reload)
+                }
             }
-            if media.image != nil {
-                Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") {
+            if media.image != nil || media.player != nil {
+                Button(kind == .video ? "Full screen & zoom" : "Full screen", systemImage: "arrow.up.left.and.arrow.down.right") {
                     showFullScreen()
                 }
             }
@@ -503,6 +504,8 @@ private struct FullScreenClimbMedia: View {
 
     private enum DragMode { case close, page, ignore }
     @State private var dragMode: DragMode?
+    @State private var videoZoomed = false
+    @State private var resetZoom = 0
     /// How far the video has been pulled down; past a threshold, letting go closes the viewer.
     @State private var pull: CGFloat = 0
     /// How far it has been pulled sideways, towards the previous or next video.
@@ -516,7 +519,7 @@ private struct FullScreenClimbMedia: View {
         ZStack {
             Color.black.opacity(1 - min(pull / 600, 0.6)).ignoresSafeArea()
             if let image = media.image {
-                ZoomableRoutePhoto(image: image)
+                ZoomableClimbMedia(image: image)
                     .accessibilityLabel("Route photo. Pinch to zoom or double-tap to zoom in and out.")
             } else {
                 ZStack {
@@ -546,6 +549,14 @@ private struct FullScreenClimbMedia: View {
                     }
                 }
                 Spacer()
+                if let posterID, let player = media.player {
+                    VideoTrimButton(assetID: posterID, player: player, saved: reload)
+                        .labelStyle(.iconOnly)
+                }
+                if videoZoomed {
+                    Button("Fit") { videoZoomed = false; resetZoom += 1 }
+                        .accessibilityLabel("Reset video zoom")
+                }
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.headline)
                         .frame(width: 44, height: 44)
@@ -556,7 +567,11 @@ private struct FullScreenClimbMedia: View {
             .foregroundStyle(.white).padding(.horizontal)
             .background(.black)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let player = media.player { VideoTransportControls(player: player).id(ObjectIdentifier(player)) }
+        }
         .preferredColorScheme(.dark)
+        .onChange(of: posterID) { videoZoomed = false }
         .task(id: [posterID, previous?.assetID, next?.assetID]) {
             posters.load([posterID, previous?.assetID, next?.assetID].compactMap { $0 })
         }
@@ -566,7 +581,8 @@ private struct FullScreenClimbMedia: View {
     /// spinner or a black frame.
     @ViewBuilder private var current: some View {
         if let player = media.player {
-            VideoPlayer(player: player)
+            ZoomableClimbMedia(player: player, resetZoom: resetZoom, zoomChanged: { videoZoomed = $0 })
+                .accessibilityHint("Pinch to zoom, then drag to pan.")
                 .overlay {
                     if media.awaitingFirstPlay, let posterID { poster(posterID).allowsHitTesting(false) }
                 }
@@ -597,6 +613,7 @@ private struct FullScreenClimbMedia: View {
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 20)
             .onChanged { drag in
+                guard !videoZoomed else { dragMode = .ignore; pull = 0; slide = 0; return }
                 let t = drag.translation
                 if dragMode == nil {
                     if abs(t.height) > abs(t.width) {
@@ -734,18 +751,80 @@ private struct InlineVideoPlayer: UIViewControllerRepresentable {
     }
 }
 
+private struct VideoTransportControls: View {
+    let player: AVPlayer
+    @State private var playing = false
+    @State private var muted = false
+    @State private var position = 0.0
+    @State private var duration = 0.0
+    @State private var scrubbing = false
+    @State private var observer: Any?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button {
+                if playing {
+                    player.pause()
+                } else {
+                    if duration > 0 && player.currentTime().seconds >= duration - 0.05 { player.seek(to: .zero) }
+                    player.play()
+                }
+            } label: { Image(systemName: playing ? "pause.fill" : "play.fill").frame(width: 32, height: 44) }
+            .accessibilityLabel(playing ? "Pause" : "Play")
+            Text(Duration.seconds(position).formatted(.time(pattern: .minuteSecond)))
+                .font(.caption.monospacedDigit())
+            Slider(value: $position, in: 0...max(duration, 0.01)) { editing in
+                scrubbing = editing
+                if !editing { player.seek(to: CMTime(seconds: position, preferredTimescale: 60000)) }
+            }
+            .disabled(duration <= 0)
+            .accessibilityLabel("Video position")
+            Button { player.isMuted.toggle() } label: {
+                Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill").frame(width: 32, height: 44)
+            }
+            .accessibilityLabel(muted ? "Unmute video" : "Mute video")
+        }
+        .padding(.horizontal).foregroundStyle(.white).background(.black)
+        .onReceive(player.publisher(for: \.rate)) { playing = $0 != 0 }
+        .onReceive(player.publisher(for: \.isMuted)) { muted = $0 }
+        .onAppear {
+            guard observer == nil else { return }
+            observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { time in
+                guard let length = player.currentItem?.duration.seconds, length.isFinite, length > 0 else { return }
+                duration = length
+                if !scrubbing, time.seconds.isFinite { position = min(max(time.seconds, 0), length) }
+            }
+        }
+        .onDisappear {
+            if let observer { player.removeTimeObserver(observer); self.observer = nil }
+        }
+    }
+}
+
+private final class VideoSurface: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+}
+
 /// UIScrollView provides bounded pinch zoom and panning, plus double-tap zoom.
-private struct ZoomableRoutePhoto: UIViewControllerRepresentable {
-    let image: UIImage
+private struct ZoomableClimbMedia: UIViewControllerRepresentable {
+    var image: UIImage?
+    var player: AVPlayer?
+    var resetZoom = 0
+    var zoomChanged: (Bool) -> Void = { _ in }
 
     func makeUIViewController(context: Context) -> Controller {
         let controller = Controller()
         controller.image = image
+        controller.player = player
+        controller.zoomChanged = zoomChanged
         return controller
     }
 
     func updateUIViewController(_ controller: Controller, context: Context) {
-        if controller.image !== image {
+        if controller.image !== image || controller.player !== player || controller.resetZoom != resetZoom {
+            controller.resetZoom = resetZoom
+            controller.player = player
             controller.image = image
             controller.resetLayout()
         }
@@ -755,6 +834,12 @@ private struct ZoomableRoutePhoto: UIViewControllerRepresentable {
         var image: UIImage? {
             didSet { imageView.image = image }
         }
+        var player: AVPlayer? { didSet { videoSurface.playerLayer.player = player } }
+        var zoomChanged: (Bool) -> Void = { _ in }
+        var resetZoom = 0
+        private let videoSurface = VideoSurface()
+        private var zoomContent: UIView { player == nil ? imageView : videoSurface }
+        private var enlarged = false
         private let scrollView = UIScrollView()
         private let imageView = UIImageView()
         private var lastSize = CGSize.zero
@@ -772,7 +857,12 @@ private struct ZoomableRoutePhoto: UIViewControllerRepresentable {
             scrollView.frame = view.bounds
             imageView.contentMode = .scaleAspectFit
             view.addSubview(scrollView)
-            scrollView.addSubview(imageView)
+            scrollView.addSubview(zoomContent)
+            if player != nil {
+                videoSurface.playerLayer.videoGravity = .resizeAspect
+                scrollView.bouncesZoom = false
+                scrollView.panGestureRecognizer.isEnabled = false
+            }
             let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom(_:)))
             doubleTap.numberOfTapsRequired = 2
             scrollView.addGestureRecognizer(doubleTap)
@@ -785,18 +875,33 @@ private struct ZoomableRoutePhoto: UIViewControllerRepresentable {
         }
 
         func resetLayout() {
-            guard isViewLoaded, let image, image.size.width > 0, image.size.height > 0,
-                  view.bounds.width > 0, view.bounds.height > 0 else { return }
+            guard isViewLoaded, view.bounds.width > 0, view.bounds.height > 0 else { return }
+            let videoSize = player?.currentItem?.presentationSize ?? .zero
+            let size = image?.size ?? (videoSize.width > 0 && videoSize.height > 0 ? videoSize : view.bounds.size)
+            guard size.width > 0, size.height > 0 else { return }
             lastSize = view.bounds.size
             scrollView.setZoomScale(1, animated: false)
-            let fit = min(view.bounds.width / image.size.width, view.bounds.height / image.size.height)
-            imageView.frame = CGRect(origin: .zero, size: CGSize(width: image.size.width * fit, height: image.size.height * fit))
-            scrollView.contentSize = imageView.bounds.size
+            let fit = min(view.bounds.width / size.width, view.bounds.height / size.height)
+            zoomContent.frame = CGRect(origin: .zero, size: CGSize(width: size.width * fit, height: size.height * fit))
+            scrollView.contentSize = zoomContent.bounds.size
             centerImage()
         }
 
-        func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
-        func scrollViewDidZoom(_ scrollView: UIScrollView) { centerImage() }
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { zoomContent }
+        func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            centerImage()
+            guard player != nil else { return }
+            let enlarged = scrollView.zoomScale > 1.01
+            if enlarged != self.enlarged {
+                self.enlarged = enlarged
+                scrollView.panGestureRecognizer.isEnabled = enlarged
+                // A reset can come from SwiftUI layout. Publish it after this view update.
+                Task { @MainActor [weak self] in
+                    guard let self, self.enlarged == enlarged else { return }
+                    self.zoomChanged(enlarged)
+                }
+            }
+        }
 
         private func centerImage() {
             let horizontal = max(0, (scrollView.bounds.width - scrollView.contentSize.width) / 2)
@@ -808,7 +913,7 @@ private struct ZoomableRoutePhoto: UIViewControllerRepresentable {
             if scrollView.zoomScale > 1.01 {
                 scrollView.setZoomScale(1, animated: true)
             } else {
-                let point = gesture.location(in: imageView)
+                let point = gesture.location(in: zoomContent)
                 let size = CGSize(width: scrollView.bounds.width / 3, height: scrollView.bounds.height / 3)
                 scrollView.zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2,
                                           width: size.width, height: size.height), animated: true)
@@ -820,7 +925,7 @@ private struct ZoomableRoutePhoto: UIViewControllerRepresentable {
 /// Fetches playback/display representations without exporting files into the app.
 @MainActor
 @Observable
-private final class LinkedMediaLoader {
+final class LinkedMediaLoader {
     var image: UIImage?
     var player: AVPlayer?
     var loading = false
@@ -831,12 +936,15 @@ private final class LinkedMediaLoader {
     private var statusObservation: NSKeyValueObservation?
     private var muteObservation: NSKeyValueObservation?
     private var volumeObservation: NSKeyValueObservation?
-    private var audioActive = false
+    // The audio session is shared by every player in the app. Only its current owner releases it.
+    private static weak var audioOwner: LinkedMediaLoader?
     /// The inline player's own full screen is showing.
     var inSystemFullScreen = false
     /// Start the next video playing. Muted, it mixes with other audio rather than stopping it.
-    var autoplay = Autoplay.off
-    enum Autoplay { case off, muted, withSound }
+    private var autoplay = Autoplay.off
+    private enum Autoplay { case off, muted, withSound }
+    // During a Photos download the next swipe still inherits the requested sound setting.
+    var videoMuted: Bool { player?.isMuted ?? (autoplay == .muted) }
     /// Autoplay was asked for and the first frames aren't playing yet; the viewer shows a still until then.
     var awaitingFirstPlay = false
 
@@ -856,14 +964,20 @@ private final class LinkedMediaLoader {
         volumeObservation = nil
         player?.pause()
         player?.replaceCurrentItem(with: nil)
-        if audioActive {
+        if Self.audioOwner === self {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-            audioActive = false
+            Self.audioOwner = nil
         }
         player = nil
         image = nil
         loading = false
         awaitingFirstPlay = false
+    }
+
+    func preview(_ item: AVPlayerItem) {
+        stop()
+        autoplay = .off
+        preparePlayer(item)
     }
 
     private func preparePlayer(_ item: AVPlayerItem) {
@@ -873,7 +987,6 @@ private final class LinkedMediaLoader {
         let player = AVPlayer(playerItem: item)
         player.isMuted = muted
         player.volume = 1
-        setAudioCategory(muted: muted)
         let token = generation
         // Activate only on playback with sound, so opening a route photo or a muted video doesn't interrupt music.
         playbackObservation = player.observe(\.rate, options: [.new]) { [weak self] _, _ in
@@ -886,8 +999,11 @@ private final class LinkedMediaLoader {
         muteObservation = player.observe(\.isMuted, options: [.new]) { [weak self] observed, _ in
             Task { @MainActor in
                 guard let self, self.generation == token else { return }
-                self.setAudioCategory(muted: observed.isMuted)
-                self.activateAudioIfPlayingWithSound()
+                if observed.isMuted {
+                    if Self.audioOwner === self { self.activateAudio(muted: true) }
+                } else {
+                    self.activateAudioIfPlayingWithSound()
+                }
             }
         }
         if autoplay != .off {
@@ -909,12 +1025,7 @@ private final class LinkedMediaLoader {
     /// while the audio session is active, so activate it: muted, it's ambient, so music keeps playing.
     private func watchVolumeButtons(token: UUID) {
         let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setActive(true)
-            audioActive = true
-        } catch {
-            return
-        }
+        guard activateAudio(muted: true) else { return }
         volumeObservation = session.observe(\.outputVolume, options: [.old, .new]) { [weak self] _, change in
             guard let old = change.oldValue, let new = change.newValue, new > old else { return }
             Task { @MainActor in
@@ -924,31 +1035,40 @@ private final class LinkedMediaLoader {
         }
     }
 
-    private func setAudioCategory(muted: Bool) {
+    @discardableResult
+    private func activateAudio(muted: Bool) -> Bool {
+        let session = AVAudioSession.sharedInstance()
+        let category: AVAudioSession.Category = muted ? .ambient : .playback
+        let mode: AVAudioSession.Mode = muted ? .default : .moviePlayback
         do {
-            // With sound, video audio should follow media volume, including in Silent mode.
-            if muted {
-                try AVAudioSession.sharedInstance().setCategory(.ambient)
-            } else {
-                try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+            if session.category != category || session.mode != mode {
+                try session.setCategory(category, mode: mode)
             }
+            try session.setActive(true)
+            Self.audioOwner = self
+            return true
         } catch {
-            self.error = "Couldn't enable video audio. Tap Reload to try again."
+            self.error = "Couldn't activate video audio. Pause other audio or calls, then try again."
+            return false
         }
     }
 
     private func activateAudioIfPlayingWithSound() {
         guard let player, player.rate > 0, !player.isMuted else { return }
-        do {
-            try AVAudioSession.sharedInstance().setActive(true)
-            audioActive = true
-        } catch {
-            self.error = "Couldn't activate video audio. Pause other audio or calls, then tap Reload."
-        }
+        activateAudio(muted: false)
     }
 
-    func load(_ id: String?, kind: LinkedMediaKind) {
+    func playVideo(_ id: String?, muted: Bool) {
+        load(id, kind: .video, autoplay: muted ? .muted : .withSound)
+    }
+
+    fileprivate func load(_ id: String?, kind: LinkedMediaKind) {
+        load(id, kind: kind, autoplay: .off)
+    }
+
+    private func load(_ id: String?, kind: LinkedMediaKind, autoplay: Autoplay) {
         stop()
+        self.autoplay = autoplay
         error = nil
         guard let id else { return }
         let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)

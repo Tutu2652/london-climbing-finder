@@ -124,6 +124,25 @@ fun Gym.upcomingDatedHours(today: Moment, days: Long = 60): List<DatedHours> {
 /** Every cheap slot this climber can get: the open ones plus restricted ones they qualify for. */
 fun Gym.slots(e: Eligibility): List<MagicSlot> = magicSlots + restrictedSlots.filter { e.allows(it) }
 
+/** Changes between grid points take effect at the next sample, measured from start. */
+private fun Pricer.priceBoundaries(gym: Gym, date: Moment, start: Int, end: Int, step: Int): List<Int> {
+    require(step > 0)
+    if (start >= end) return emptyList()
+    if (step >= end - start) return listOf(start, end)
+    val boundaries = sortedSetOf(start, end)
+    fun add(time: String) {
+        val minute = toMin(time)
+        if (minute <= start || minute >= end) return
+        val sample = start + (minute - start + step - 1) / step * step
+        if (sample < end) boundaries.add(sample)
+    }
+    val day = date.weekday
+    for (w in gym.offpeakWindows) if (day in w.days) { add(w.start); add(w.end) }
+    for (s in gym.slots(eligibility)) if (day in s.days) { add(s.start); add(s.end) }
+    gym.datedHours(date)?.forEach(::add)
+    return boundaries.toList()
+}
+
 /** Holds the bank-holiday set and the climber's eligibility the pricing consults. */
 data class Pricer(val bankHolidays: Set<String> = emptySet(), val eligibility: Eligibility = Eligibility()) {
 
@@ -170,23 +189,23 @@ data class Pricer(val bankHolidays: Set<String> = emptySet(), val eligibility: E
 
     /** Cheapest price achievable any time on the day, and the window(s) it applies. */
     fun bestOnDay(gym: Gym, date: Moment, conc: Boolean, step: Int = 15): DayBest? {
-        data class Sample(val m: Int, val price: Double, val label: String, val kind: PriceKind)
-        val samples = (0 until 24 * 60 step step).mapNotNull { m ->
-            val r = applicable(gym, date.at(m), conc)
-            r.price?.let { Sample(m, it, r.label, r.kind) }
+        data class Sample(val start: Int, val end: Int, val price: Double, val label: String, val kind: PriceKind)
+        val boundaries = priceBoundaries(gym, date, 0, 24 * 60, step)
+        val samples = boundaries.zipWithNext().mapNotNull { (start, end) ->
+            val r = applicable(gym, date.at(start), conc)
+            r.price?.let { Sample(start, end, it, r.label, r.kind) }
         }
-        val minp = samples.minOfOrNull { it.price } ?: return null
-        val first = samples.first { it.price == minp }
+        val first = samples.minByOrNull { it.price } ?: return null
         val ranges = mutableListOf<Pair<Int, Int>>()
         var cur: Pair<Int, Int>? = null
         for (s in samples) {
-            if (s.price == minp) cur = cur?.let { it.first to s.m } ?: (s.m to s.m)
+            if (s.price == first.price) cur = (cur?.first ?: s.start) to s.end
             else if (cur != null) { ranges.add(cur); cur = null }
         }
         if (cur != null) ranges.add(cur)
-        val w = if (ranges.size == 1 && ranges[0].first == 0 && ranges[0].second >= 24 * 60 - step) "any time"
-        else ranges.joinToString("; ") { hhmm(it.first) + "-" + hhmm(minOf(it.second + step, 24 * 60 - 1)) }
-        return DayBest(minp, first.label, first.kind, w)
+        val w = if (ranges.size == 1 && ranges[0].first == 0 && ranges[0].second == 24 * 60) "any time"
+        else ranges.joinToString("; ") { hhmm(it.first) + "-" + hhmm(minOf(it.second, 24 * 60 - 1)) }
+        return DayBest(first.price, first.label, first.kind, w)
     }
 
     /** Every distinct deal option on the day (magic slots + off-peak), cheapest first. */
@@ -258,18 +277,15 @@ val Moment.week: List<Moment> get() = (0..6).map { plusDays((it - weekdayIndex).
  */
 fun Pricer.dayBands(gym: Gym, date: Moment, conc: Boolean, step: Int = 15): List<PriceBand> {
     val t = gym.hoursOn(date) ?: return emptyList()
-    val closes = toMin(t[1])
+    val boundaries = priceBoundaries(gym, date, toMin(t[0]), toMin(t[1]), step)
     val bands = mutableListOf<PriceBand>()
-    var m = toMin(t[0])
-    while (m < closes) {
+    for ((m, end) in boundaries.zipWithNext()) {
         val r = applicable(gym, date.at(m), conc)
-        val end = minOf(m + step, closes)
         val last = bands.lastOrNull()
         if (r.price != null) {
             if (last != null && last.end == m && last.price == r.price && last.label == r.label) bands[bands.size - 1] = last.copy(end = end)
             else bands.add(PriceBand(date.at(0), m, end, r.price, r.label, r.kind))
         }
-        m += step
     }
     return bands
 }

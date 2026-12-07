@@ -59,7 +59,9 @@ final class ClimbMediaLibrary {
         PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { asset, _, _ in
             found[asset.localIdentifier] = asset
         }
-        if found != assets { assets = found }
+        if found != assets || found.contains(where: { assets[$0.key]?.modificationDate != $0.value.modificationDate }) {
+            assets = found
+        }
         thumbnailManager.startCachingImages(for: Array(found.values), targetSize: thumbnailSize,
                                             contentMode: .aspectFill, options: thumbnailOptions)
     }
@@ -499,10 +501,11 @@ private struct MediaThumbnail: View {
                 Image(uiImage: image).resizable().scaledToFill()
             }
         }
-        .task(id: asset.localIdentifier) {
+        .task(id: asset.modificationDate) {
             image = nil
             for await next in thumbnails(asset) { image = next }
         }
+        .id(asset.localIdentifier)
     }
 
     private func thumbnails(_ asset: PHAsset) -> AsyncStream<UIImage> {

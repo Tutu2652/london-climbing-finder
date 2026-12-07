@@ -177,24 +177,44 @@ struct Pricer {
         return PriceResult(price: nil, label: "no data", kind: .none)
     }
 
+    /// Price each stretch once. A boundary between grid points takes effect at the next sample.
+    private func priceBoundaries(_ gym: Gym, _ date: Moment, from start: Int, to end: Int, step: Int) -> [Int] {
+        precondition(step != 0)
+        guard start < end && step > 0 else { return [] }
+        if step >= end - start { return [start, end] }
+        var boundaries: Set<Int> = [start, end]
+        func add(_ time: String) {
+            let minute = toMin(time)
+            guard start < minute && minute < end else { return }
+            let sample = start + (minute - start + step - 1) / step * step
+            if sample < end { boundaries.insert(sample) }
+        }
+        let day = date.weekday
+        for w in gym.offpeakWindows where w.days.contains(day) { add(w.start); add(w.end) }
+        for s in gym.slots(eligibility) where s.days.contains(day) { add(s.start); add(s.end) }
+        for time in gym.datedHours(date) ?? [] { add(time) }
+        return boundaries.sorted()
+    }
+
     /// Cheapest price achievable any time on the day, and the window(s) it applies.
     func bestOnDay(_ gym: Gym, _ date: Moment, conc: Bool, step: Int = 15) -> DayBest? {
-        var samples: [(Int, Double, String, PriceKind)] = []
-        for m in stride(from: 0, to: 24 * 60, by: step) {
-            let r = applicable(gym, date.at(m), conc: conc)
-            if let price = r.price { samples.append((m, price, r.label, r.kind)) }
+        let boundaries = priceBoundaries(gym, date, from: 0, to: 24 * 60, step: step)
+        var samples: [(start: Int, end: Int, price: Double, label: String, kind: PriceKind)] = []
+        for (start, end) in zip(boundaries, boundaries.dropFirst()) {
+            let r = applicable(gym, date.at(start), conc: conc)
+            if let price = r.price { samples.append((start, end, price, r.label, r.kind)) }
         }
-        guard let minp = samples.map(\.1).min(), let first = samples.first(where: { $0.1 == minp }) else { return nil }
+        guard let first = samples.min(by: { $0.price < $1.price }) else { return nil }
         var ranges: [(Int, Int)] = [], cur: (Int, Int)?
         for s in samples {
-            if s.1 == minp { cur = cur.map { ($0.0, s.0) } ?? (s.0, s.0) }
+            if s.price == first.price { cur = (cur?.0 ?? s.start, s.end) }
             else if let c = cur { ranges.append(c); cur = nil }
         }
         if let c = cur { ranges.append(c) }
         let when: String
-        if ranges.count == 1 && ranges[0].0 == 0 && ranges[0].1 >= 24 * 60 - step { when = "any time" }
-        else { when = ranges.map { hhmm($0.0) + "-" + hhmm(min($0.1 + step, 24 * 60 - 1)) }.joined(separator: "; ") }
-        return DayBest(price: minp, label: first.2, kind: first.3, when: when)
+        if ranges.count == 1 && ranges[0].0 == 0 && ranges[0].1 == 24 * 60 { when = "any time" }
+        else { when = ranges.map { hhmm($0.0) + "-" + hhmm(min($0.1, 24 * 60 - 1)) }.joined(separator: "; ") }
+        return DayBest(price: first.price, label: first.label, kind: first.kind, when: when)
     }
 
     /// Every distinct deal option on the day (magic slots + off-peak), cheapest first.
@@ -279,12 +299,11 @@ extension Pricer {
     /// Mirrors `week_bands` in london_climbing_prices.py, but for a real date.
     func dayBands(_ gym: Gym, _ date: Moment, conc: Bool, step: Int = 15) -> [PriceBand] {
         guard let t = gym.hoursOn(date) else { return [] }
-        let closes = toMin(t[1])
+        let boundaries = priceBoundaries(gym, date, from: toMin(t[0]), to: toMin(t[1]), step: step)
         var bands: [PriceBand] = []
-        for m in stride(from: toMin(t[0]), to: closes, by: step) {
+        for (m, end) in zip(boundaries, boundaries.dropFirst()) {
             let r = applicable(gym, date.at(m), conc: conc)
             guard let price = r.price else { continue }
-            let end = min(m + step, closes)
             if let last = bands.last, last.end == m, last.price == price, last.label == r.label {
                 bands[bands.count - 1] = PriceBand(day: last.day, start: last.start, end: end, price: price, label: r.label, kind: r.kind)
             } else {

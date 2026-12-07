@@ -296,7 +296,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Climb Finder";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location is used to show public-transport travel times and the nearest climbing gyms.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Link route photos and climbing videos to your climbs without copying them. Only items you allow are accessible.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Link photos and videos to climbs, and save or revert video trims in Photos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -328,7 +328,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Climb Finder";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location is used to show public-transport travel times and the nearest climbing gyms.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Link route photos and climbing videos to your climbs without copying them. Only items you allow are accessible.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Link photos and videos to climbs, and save or revert video trims in Photos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
