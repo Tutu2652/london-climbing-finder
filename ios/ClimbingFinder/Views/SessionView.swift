@@ -13,6 +13,7 @@ struct SessionView: View {
     @AppStorage("logDiscipline") private var discipline: Discipline = .boulder
     @AppStorage("logMode") private var mode: ClimbResult = .send
     @State private var allGrades = false
+    @State private var attemptCount: Int?
     @State private var comp = false
     @State private var confirmDelete = false
     /// At a gym with colour grades: log by colour (true) or by V grade.
@@ -59,6 +60,8 @@ struct SessionView: View {
                     ForEach(ClimbResult.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                .onChange(of: mode) { attemptCount = nil }
+                if mode == .send { AttemptCountField(count: $attemptCount) }
                 SwitchRow(isOn: $comp) { Label("Comp routes", systemImage: "trophy") }
                 if colourGradable && !scale.isEmpty {
                     Picker("Grade by", selection: $byColour) {
@@ -225,10 +228,8 @@ struct SessionView: View {
 
     private func log(colour: ColourGrade) {
         let climb = Climb(colour: colour, result: mode, at: session.nextLogTime())
-        climb.session = session
-        context.insert(climb)
+        record(climb)
     }
-
 
     private func gradeTile(_ grade: Int, title: String, accessibility: String) -> some View {
         let label = gymGrade(at: grade)
@@ -257,8 +258,14 @@ struct SessionView: View {
     private func log(grade: Int) {
         let climb = Climb(discipline: discipline, grade: grade, result: mode, at: session.nextLogTime(),
                           comp: comp, gymGrade: gymGrade(at: grade))
+        record(climb)
+    }
+
+    private func record(_ climb: Climb) {
+        climb.attemptCount = mode == .send ? attemptCount : nil
         climb.session = session
         context.insert(climb)
+        attemptCount = nil
     }
 }
 

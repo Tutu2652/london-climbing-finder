@@ -93,6 +93,8 @@ final class Climb {
     var grade: Int = 0
     /// The grade as posted at the gym, independent of the standard grade charts.
     var gymGrade: String?
+    /// Total tries, including the successful try, when recorded for a send.
+    var attemptCount: Int?
     var resultRaw: String = ClimbResult.send.rawValue
     var loggedAt: Date = Date.now
     var session: ClimbSession?
@@ -254,6 +256,7 @@ struct LogbookBackup: Codable {
     }
     struct ClimbRecord: Codable {
         var id: UUID, discipline: String, grade: Int, result: String, loggedAt: Date
+        var attemptCount: Int?
         var videoAssetID: String?
         var routePhotoAssetID: String?
         /// Missing in version 1 and 2 backups.
@@ -279,7 +282,7 @@ struct LogbookBackup: Codable {
             Session(id: s.id, gymID: s.gymID, start: s.start, end: s.end, notes: s.notes, price: s.price, feeling: s.feeling,
                     climbs: s.climbs.sorted { $0.loggedAt < $1.loggedAt }.map {
                         ClimbRecord(id: $0.id, discipline: $0.disciplineRaw, grade: $0.grade, result: $0.resultRaw, loggedAt: $0.loggedAt,
-                                    videoAssetID: $0.videoAssetID, routePhotoAssetID: $0.routePhotoAssetID, isComp: $0.isComp,
+                                    attemptCount: $0.attemptCount, videoAssetID: $0.videoAssetID, routePhotoAssetID: $0.routePhotoAssetID, isComp: $0.isComp,
                                     colour: $0.colour, colourLow: $0.colourLow, colourHigh: $0.colourHigh,
                                     feltGradeSet: $0.feltGradeSet ? true : nil, gymGrade: $0.gymGrade)
                     })
@@ -289,6 +292,7 @@ struct LogbookBackup: Codable {
         if addedGyms.contains(where: \.hasGradingSettings) || sessions.contains(where: { $0.climbs.contains { $0.gymGrade != nil } }) {
             version = 5
         }
+        if self.sessions.contains(where: { $0.climbs.contains { $0.attemptCount != nil } }) { version = 6 }
     }
 
     /// Colour scales from the file for gyms that don't have one yet; existing scales are kept.
@@ -313,7 +317,7 @@ struct LogbookBackup: Codable {
 
     /// Validate the whole file before changing the store.
     func validate() throws {
-        guard (1...5).contains(version) else { throw RestoreError.unsupportedVersion }
+        guard (1...6).contains(version) else { throw RestoreError.unsupportedVersion }
         for (gymID, scale) in colourScales ?? [:] {
             guard !gymID.isEmpty, ColourGrade.isValidScale(scale) else { throw RestoreError.invalidRecord }
         }
@@ -323,6 +327,9 @@ struct LogbookBackup: Codable {
                   s.end.map({ $0 >= s.start }) ?? true,
                   s.price.map({ $0.isFinite && $0 >= 0 }) ?? true else { throw RestoreError.invalidRecord }
             for c in s.climbs {
+                if let count = c.attemptCount {
+                    guard c.result == ClimbResult.send.rawValue, (1...Int(Int32.max)).contains(count) else { throw RestoreError.invalidRecord }
+                }
                 // Alternate systems have their own label instead of a standard grade index.
                 let mayBeUngraded = c.isComp == true || (c.colour != nil && c.colourLow == nil) || c.gymGrade != nil
                 if let label = c.gymGrade {
@@ -357,6 +364,7 @@ struct LogbookBackup: Codable {
                 let climb = Climb(discipline: Discipline(rawValue: c.discipline) ?? .boulder, grade: c.grade,
                                   result: ClimbResult(rawValue: c.result) ?? .send, at: c.loggedAt, comp: c.isComp ?? false, gymGrade: c.gymGrade)
                 climb.id = c.id
+                climb.attemptCount = c.attemptCount
                 climb.videoAssetID = c.videoAssetID
                 climb.routePhotoAssetID = c.routePhotoAssetID
                 climb.colour = c.colour

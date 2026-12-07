@@ -176,6 +176,7 @@ struct LogbookChecks {
         let r = session.climbs.first { $0.colour == "Red" && $0.result == .send }!
         assert(r.grade == 4 && r.label == "Red" && r.colourDetail == "V4–V6" && !r.hasFeltGrade)
         assert(session.hardest(.boulder) == 4, "Colour climbs count as the bottom of their range")
+        r.attemptCount = 3
         r.grade = 5
         assert(r.hasFeltGrade && r.colourDetail == "V4–V6 · felt V5")
         assert(session.hardest(.boulder) == 5, "A felt grade replaces the bottom of the range")
@@ -199,6 +200,8 @@ struct LogbookChecks {
         _ = try backup.restore(into: restoredContainer.mainContext, existing: [])
         let restored = try restoredContainer.mainContext.fetch(FetchDescriptor<Climb>())
         let felt = restored.first { $0.colour == "Red" && $0.result == .send }!
+        assert(backup.version == 6 && felt.attemptCount == 3)
+        assert(restored.filter { $0.id != felt.id }.allSatisfy { $0.attemptCount == nil })
         assert(felt.colourGrade == red && felt.grade == 5)
         assert(restored.filter { $0.colour == "Blue" }.allSatisfy { $0.colourGrade == blue && $0.grade == 2 })
         // Restoring keeps a scale you already have and adds the rest.

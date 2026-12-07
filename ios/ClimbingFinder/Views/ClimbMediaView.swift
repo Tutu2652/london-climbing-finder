@@ -4,6 +4,25 @@ import Photos
 import PhotosUI
 import AVKit
 
+struct AttemptCountField: View {
+    @Binding var count: Int?
+
+    var body: some View {
+        LabeledContent("Attempts") {
+            TextField("Optional", text: Binding(
+                get: { count.map { String($0) } ?? "" },
+                set: { text in
+                    if text.isEmpty { count = nil }
+                    else if let value = Int32(text), value > 0 { count = Int(value) }
+                }
+            ))
+            .keyboardType(.numberPad)
+            .multilineTextAlignment(.trailing)
+            .accessibilityLabel("Attempts (optional)")
+        }
+    }
+}
+
 @MainActor
 struct ClimbMediaRow: View {
     let climb: Climb
@@ -14,7 +33,13 @@ struct ClimbMediaRow: View {
                 .foregroundStyle(climb.result == .flash ? Color.amber : climb.result == .send ? Color.brand : .secondary)
                 .frame(width: 22)
             ClimbGradeLabel(climb: climb)
-            Text(climb.result.title).foregroundStyle(.secondary)
+            VStack(alignment: .leading) {
+                Text(climb.result.title)
+                if let count = climb.attemptCount {
+                    Text("\(count) \(count == 1 ? "attempt" : "attempts")").font(.caption)
+                }
+            }
+            .foregroundStyle(.secondary)
             if climb.isComp { Pill(text: "Comp", color: .amber) }
             Spacer(minLength: 8)
             if climb.routePhotoAssetID != nil {
@@ -89,6 +114,8 @@ struct ClimbMediaView: View {
                     ForEach(ClimbResult.allCases) { Label($0.title, systemImage: $0.icon).tag($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
+                .onChange(of: climb.resultRaw) { if climb.result != .send { climb.attemptCount = nil } }
+                if climb.result == .send { AttemptCountField(count: $climb.attemptCount) }
                 LabeledContent("Logged", value: climb.loggedAt.formatted(date: .abbreviated, time: .shortened))
                 if showsDiscipline {
                     Picker("Discipline", selection: Binding(get: { climb.discipline }, set: { climb.setDiscipline($0) })) {

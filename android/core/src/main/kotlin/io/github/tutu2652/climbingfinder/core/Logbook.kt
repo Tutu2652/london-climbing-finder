@@ -111,6 +111,7 @@ data class Climb(
     val feltGradeSet: Boolean? = null,
     /** The label posted at the gym, separate from the standard grade charts. */
     val gymGrade: String? = null,
+    val attemptCount: Int? = null,
 ) {
     val discipline: Discipline get() = Discipline.of(disciplineRaw) ?: Discipline.BOULDER
     val result: ClimbResult get() = ClimbResult.of(resultRaw) ?: ClimbResult.SEND
@@ -398,7 +399,7 @@ data class LogbookBackup(
 
     /** Validate the whole file before changing the logbook. */
     fun validate() {
-        if (version !in 1..5) throw RestoreError("This backup version isn't supported.")
+        if (version !in 1..6) throw RestoreError("This backup version isn't supported.")
         val invalid = RestoreError("This backup contains invalid dates, prices or climbs. Nothing was imported.")
         for ((gymID, scale) in colourScales ?: emptyMap()) {
             if (gymID.isEmpty() || !ColourGrade.isValidScale(scale)) throw invalid
@@ -414,7 +415,8 @@ data class LogbookBackup(
                 val mayBeUngraded = c.isComp == true || (c.colour != null && c.colourLow == null) || c.gymGrade != null
                 if (c.gymGrade != null && (!GymGrading.validLabel(c.gymGrade) || c.grade != Climb.UNGRADED || c.colour != null)) throw invalid
                 if (!(c.grade in d.grades.indices || (mayBeUngraded && c.grade == Climb.UNGRADED))) throw invalid
-                ClimbResult.of(c.resultRaw) ?: throw invalid
+                val result = ClimbResult.of(c.resultRaw) ?: throw invalid
+                if (c.attemptCount != null && (result != ClimbResult.SEND || c.attemptCount < 1)) throw invalid
                 // A colour climb is a boulder with a valid colour; a range needs a colour.
                 val cg = c.colourGrade
                 if (cg != null) {
@@ -443,7 +445,12 @@ data class LogbookBackup(
     fun encode(): String {
         val hasGrading = addedGyms.orEmpty().any { it.hasGradingSettings } ||
             sessions.any { s -> s.climbs.any { it.gymGrade != null } }
-        return json.encodeToString(serializer(), copy(version = if (hasGrading) maxOf(version, 5) else version,
+        val requiredVersion = when {
+            sessions.any { s -> s.climbs.any { it.attemptCount != null } } -> 6
+            hasGrading -> 5
+            else -> version
+        }
+        return json.encodeToString(serializer(), copy(version = maxOf(version, requiredVersion),
             sessions = sessions.map { s -> s.copy(climbs = s.climbs.sortedBy { it.loggedAt }) }))
     }
 

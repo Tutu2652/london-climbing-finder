@@ -129,6 +129,7 @@ fun SessionLogScreen(id: String) {
     if (ropesOnly) discipline = Discipline.ROPE
     else if (!ropesHere) discipline = Discipline.BOULDER
     var mode by remember { mutableStateOf(ClimbResult.of(prefs.getString("logMode", "send")!!) ?: ClimbResult.SEND) }
+    var attemptCount by rememberSaveable(id, mode) { mutableStateOf<Int?>(null) }
     var allGrades by remember { mutableStateOf(false) }
     // Carry on in comp mode, or by V grade, if that's what you were last logging.
     val last = session.lastClimb
@@ -148,16 +149,16 @@ fun SessionLogScreen(id: String) {
     var menu by remember { mutableStateOf(false) }
     val now by rememberNow(1000)
 
-    fun log(grade: Int) {
+    fun record(climbAt: (Instant) -> Climb) {
         model.logbook.update(id) {
-            it.copy(climbs = it.climbs + Climb.of(discipline, grade, mode, it.nextLogTime(), comp, alternateGrades.getOrNull(grade)))
+            val climb = climbAt(it.nextLogTime()).copy(attemptCount = if (mode == ClimbResult.SEND) attemptCount else null)
+            it.copy(climbs = it.climbs + climb)
         }
+        attemptCount = null
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
-    fun log(colour: ColourGrade) {
-        model.logbook.update(id) { it.copy(climbs = it.climbs + Climb.of(colour, mode, it.nextLogTime())) }
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-    }
+    fun log(grade: Int) = record { Climb.of(discipline, grade, mode, it, comp, alternateGrades.getOrNull(grade)) }
+    fun log(colour: ColourGrade) = record { Climb.of(colour, mode, it) }
 
     Screen(if (session.isActive) "Session" else dayFormat.onPhone(session.start), actions = {
         if (session.isActive) {
@@ -190,6 +191,7 @@ fun SessionLogScreen(id: String) {
                     Segmented(Discipline.entries, discipline, { it.title }) { discipline = it; prefs.edit().putString("logDiscipline", it.raw).apply() }
                 }
                 Segmented(ClimbResult.entries, mode, { it.title }) { mode = it; prefs.edit().putString("logMode", it.raw).apply() }
+                if (mode == ClimbResult.SEND) AttemptCountField(attemptCount) { attemptCount = it }
                 Row(Modifier.clickable { comp = !comp }, verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.EmojiEvents, null, tint = secondaryText)
                     Text("  Comp routes", modifier = Modifier.weight(1f))
@@ -352,6 +354,15 @@ private fun GradeTile(title: String, count: Int, modifier: Modifier, description
     }
 }
 
+@Composable
+private fun AttemptCountField(count: Int?, onChange: (Int?) -> Unit) {
+    OutlinedTextField(count?.toString().orEmpty(), { text ->
+        if (text.isEmpty()) onChange(null)
+        else text.toIntOrNull()?.takeIf { it > 0 }?.let(onChange)
+    }, label = { Text("Attempts (optional)") }, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+}
+
 /** Entry price; empty means a membership or pass. */
 @Composable
 private fun PriceRow(price: Double?, onChange: (Double?) -> Unit) {
@@ -419,7 +430,12 @@ fun ClimbRow(climb: Climb) {
         Icon(climb.result.icon, null, tint = if (climb.result == ClimbResult.FLASH) Amber else if (climb.result == ClimbResult.SEND) Brand else secondaryText,
             modifier = Modifier.size(20.dp))
         ClimbGradeLabel(climb)
-        Text(climb.result.title, color = secondaryText, maxLines = 1)
+        Column {
+            Text(climb.result.title, color = secondaryText, maxLines = 1)
+            climb.attemptCount?.let { count ->
+                Text("$count ${if (count == 1) "attempt" else "attempts"}", style = MaterialTheme.typography.bodySmall, color = secondaryText)
+            }
+        }
         if (climb.comp) Pill("Comp", Amber)
         Spacer(Modifier.weight(1f))
         if (climb.androidPhotoURI != null) Icon(Icons.Outlined.Image, "Route photo linked", tint = secondaryText, modifier = Modifier.size(18.dp))
@@ -629,7 +645,12 @@ fun ClimbScreen(sessionID: String, climbID: String, playVideo: Boolean = false, 
             RowItem(divider = false) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Outcome", style = MaterialTheme.typography.labelMedium, color = secondaryText)
-                    Segmented(ClimbResult.entries, climb.result, { it.title }) { r -> change { it.copy(resultRaw = r.raw) } }
+                    Segmented(ClimbResult.entries, climb.result, { it.title }) { r ->
+                        change { it.copy(resultRaw = r.raw, attemptCount = if (r == ClimbResult.SEND) it.attemptCount else null) }
+                    }
+                    if (climb.result == ClimbResult.SEND) {
+                        AttemptCountField(climb.attemptCount) { count -> change { it.copy(attemptCount = count) } }
+                    }
                 }
             }
             LabeledRow("Logged", dayFormat.onPhone(climb.loggedAt) + ", " + timeFormat.onPhone(climb.loggedAt))

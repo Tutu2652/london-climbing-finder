@@ -55,6 +55,18 @@ class LogbookTest {
         assertEquals(null, added[1].price)
     }
 
+    @Test fun keepsOptionalSendAttemptsAcrossBackupAndRestore() {
+        val session = LogbookBackup.decode(iosV2).sessions.last()
+        val send = session.climbs.single()
+        assertEquals(null, send.attemptCount)
+        fun backup(climb: Climb) = LogbookBackup(sessions = listOf(session.copy(climbs = listOf(climb))))
+        val restored = LogbookBackup.decode(backup(send.copy(attemptCount = 3)).encode())
+        assertEquals(6, restored.version)
+        assertEquals(3, restored.newSessions(emptyList()).single().climbs.single().attemptCount)
+        assertFailsWith<RestoreError> { backup(send.copy(attemptCount = 0)).validate() }
+        assertFailsWith<RestoreError> { backup(send.copy(resultRaw = ClimbResult.FLASH.raw, attemptCount = 3)).validate() }
+    }
+
     @Test fun skipsSessionsAlreadyThere() {
         val b = LogbookBackup.decode(iosV2)
         val once = b.newSessions(emptyList())
