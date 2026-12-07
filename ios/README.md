@@ -64,6 +64,12 @@ phone must have been paired with Xcode by cable once, and be on the same Wi-Fi a
 `--force` reinstalls the current code straight away. Find the UDID with
 `xcrun devicectl list devices`; logs go wherever the LaunchAgent sends them.
 
+Xcode's Apple ID sign-in goes stale after a few days, and command-line builds can't renew
+it. So before building, the script opens Xcode in the background and quits it afterwards
+(unless it was already open). If a renewal still fails, you get a macOS notification
+saying why and when the app stops opening, and the failed build's log is kept in
+`~/Library/Application Support/ClimbFinderReinstall/`.
+
 ## Install it without a Mac
 
 Every [release](https://github.com/Tutu2652/london-climbing-finder/releases) has the
@@ -170,7 +176,13 @@ zsh ios/Tests/check-logbook.sh
 In **Add a gym** or **Edit this gym**, choose a system for bouldering or ropes. Use
 **Custom labels** for a gym's own system and enter its grades in order, easiest first.
 The **Banana Climbing (香蕉攀岩)** preset starts with 0–20 and lets you enter the labels
-posted at your branch. For colour circuits, set up the colours from the session screen.
+posted at your branch. The **Japanese 級/段** preset (as at B-PUMP) starts with 10級–1級, then
+初段–五段, and can be edited the same way. For colour circuits, set up the colours from the
+session screen.
+
+A listed gym that posts its own boulder numbers says so in gyms.json with `boulder_grades`
+(The Castle: 1–8), and its sessions log by those numbers. A climb logged there earlier by
+V grade can be switched to the gym's number on its own screen (**Gym grade**).
 
 A climb keeps its original label if you change the gym's system later. The grade pyramid
 uses V and French sport grades. Other systems still count toward sends and visits.
@@ -185,11 +197,30 @@ and attempts support media. Each link can be replaced or removed; unlinking neve
 deletes the original from Photos.
 
 **Highlights** at the top of the Log tab shows the ten newest linked photos and videos;
-**See all** opens a grid of every one, filterable by photos or videos, gym, and sends
-only. Tapping an item opens its climb. A climb with both a photo and a video shows twice.
+**See all** opens a grid of every one, filterable by photos or videos, gym, grade and
+outcome (sends, flashes only, or attempts only). Tapping an item opens its climb. A climb with both a photo and a video shows twice.
 An original that is deleted or outside limited access shows as a placeholder; tap it to
 relink or remove the link. The grid asks for Photos access when it opens if the app
 hasn't asked yet; the strip never asks. Only thumbnails are loaded.
+
+A climb with a linked video is logged at the time the video was filmed, and the session's
+times widen to cover it. This also fixes climbs linked before this worked, the next time
+the Log tab opens with Photos access. A video filmed more than 12 hours outside the session
+is taken to be from another visit and leaves the climb's time alone. Times show as the
+gym's local time: London for listed gyms, the gym's own time zone for one you added abroad.
+
+### Logging climbs from videos
+
+**Add climbs from videos** on a session picks several videos at once. Each becomes a climb
+at the time it was filmed, once you label its grade (in the gym's own system) and outcome;
+tap a thumbnail to play it first. **Log sessions from videos** on the Log tab does the same
+without a session: it groups the videos into sessions by when they were filmed (a 3-hour
+break starts a new one) and where (the nearest gym you have within 1 km), and fills in
+the start and end times (10 minutes either side of the videos) and the entry price. A
+session already logged at that gym at those times gets the videos instead, unless you
+choose a separate one. Videos filmed where you have no gym offer **Add a new gym here**,
+with the pin where they were filmed. Everything can be changed before you tap **Add**.
+Videos already linked to a climb start unticked.
 
 Grant Photos access when first linking an item. Limited access works: use **Manage
 allowed photos & videos** to allow the item, then select it with **Link from Photos**.

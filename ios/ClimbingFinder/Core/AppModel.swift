@@ -45,6 +45,7 @@ final class AppModel {
     private let bundledLogos: [String: (url: String, background: String?)]
     /// Colour charts from the copy built into the app, used when a downloaded copy lacks them.
     private let bundledColourGrades: [String: [ColourGrade]]
+    private let bundledBoulderGrades: [String: [String]]
 
     // Filters shared by the Cheapest, Map and Gyms tabs.
     /// The date and time being priced. Follows the clock unless you pick one yourself.
@@ -124,6 +125,22 @@ final class AppModel {
         return bundledColourGrades[gymID] ?? []
     }
 
+    /// The gym's own grade labels to log by, easiest first, instead of V or French grades:
+    /// those of a gym you added, or a listed gym's own boulder numbers (The Castle's 1–8).
+    /// Empty when the gym uses the standard grades.
+    func alternateGrades(_ gymID: String, _ discipline: Discipline) -> [String] {
+        if let added = addedGym(gymID) { return added.alternateGrades(for: discipline) }
+        guard discipline == .boulder else { return [] }
+        if let own = gym(gymID)?.boulderGrades, !own.isEmpty { return own }
+        return bundledBoulderGrades[gymID] ?? []
+    }
+
+    /// The gym's time zone, for showing session and climb times as they were on the wall:
+    /// a gym you added abroad keeps its own; every listed gym is in London.
+    func timeZone(_ gymID: String) -> TimeZone {
+        addedGym(gymID)?.zone ?? Calendar.london.timeZone
+    }
+
     /// You've changed this gym's colours from its chart in gyms.json (or it has no chart).
     func hasOwnColourScale(_ gymID: String) -> Bool { colourScales[gymID] != nil }
 
@@ -157,6 +174,9 @@ final class AppModel {
         })
         bundledColourGrades = Dictionary(uniqueKeysWithValues: bundled.gyms.compactMap { g in
             g.colourGrades.isEmpty ? nil : (g.id, g.colourGrades)
+        })
+        bundledBoulderGrades = Dictionary(uniqueKeysWithValues: bundled.gyms.compactMap { g in
+            g.boulderGrades.isEmpty ? nil : (g.id, g.boulderGrades)
         })
         // Start from the last website download unless this build carries newer research.
         let listed: ClimbingData

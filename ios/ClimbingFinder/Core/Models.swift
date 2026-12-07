@@ -78,6 +78,9 @@ struct Gym: Decodable, Identifiable, Hashable {
     let dateHours: [String: [String]]
     /// The gym's bouldering colours, easiest first, from its grade chart; empty if it doesn't grade by colour.
     let colourGrades: [ColourGrade]
+    /// The gym's own boulder grades, easiest first, for a gym that posts its own numbers
+    /// (The Castle's 1–8) rather than V grades or colours; empty otherwise.
+    let boulderGrades: [String]
     /// Cheap slots only some climbers can get (women+ sessions, local residents). Priced only
     /// for climbers who qualify; see `Eligibility`. Kept apart from `magicSlots` so older app
     /// versions, which don't know the conditions, never offer them to everyone.
@@ -94,7 +97,7 @@ struct Gym: Decodable, Identifiable, Hashable {
         case classInfo = "class_info", routeSettingURL = "route_setting_url", socials, ac, acNote = "ac_note"
         case logo, logoBackground = "logo_background", about, temporarilyClosed = "temporarily_closed", notice, temporaryHours = "temporary_hours"
         case dateHours = "date_hours"
-        case colourGrades = "colour_grades"
+        case colourGrades = "colour_grades", boulderGrades = "boulder_grades"
         case restrictedSlots = "restricted_slots", events
     }
 
@@ -161,6 +164,10 @@ struct Gym: Decodable, Identifiable, Hashable {
             let r = e.grades.flatMap(ColourGrade.parseRange)
             return ColourGrade(name: e.colour, low: r?.low, high: r?.high)
         }
+        // A malformed list is ignored, like colour_grades: labels must be distinct, short and non-blank.
+        let ownGrades = ((try? c.decodeIfPresent([String].self, forKey: .boulderGrades)) ?? nil) ?? []
+        boulderGrades = Set(ownGrades).count == ownGrades.count && ownGrades.count <= 60
+            && ownGrades.allSatisfy({ !$0.trimmingCharacters(in: .whitespaces).isEmpty && $0.count <= 24 }) ? ownGrades : []
         // Entries this version can't read are dropped rather than failing the gym.
         restrictedSlots = ((try? c.decodeIfPresent([Lenient<MagicSlot>].self, forKey: .restrictedSlots)) ?? nil)?
             .compactMap(\.value).filter(\.isRestricted) ?? []

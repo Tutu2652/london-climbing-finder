@@ -232,6 +232,7 @@ struct LogbookChecks {
         do { try invalid.validate(); assertionFailure("Duplicate colours must be rejected") } catch LogbookBackup.RestoreError.invalidRecord { }
         try rankedColourChecks()
         try editingChecks()
+        try videoSessionChecks()
         try feltGradeChecks()
     }
 
@@ -393,5 +394,52 @@ struct LogbookChecks {
         invalid = backup
         invalid.sessions[0].climbs[0].colour = nil
         do { try invalid.validate(); assertionFailure("An ungraded climb needs a colour or comp tag") } catch LogbookBackup.RestoreError.invalidRecord { }
+    }
+
+    @MainActor static func videoSessionChecks() throws {
+        let gymJSON = { (id: String, lat: Double, lng: Double) in
+            #"{"id":"\#(id)","name":"\#(id)","brand":"B","type":"bouldering","zone":2,"lat":\#(lat),"lng":\#(lng),"payg":{},"boulder_grades":["1","2","3","4","5","6","7","8"]}"#
+        }
+        let gyms = try JSONDecoder().decode([Gym].self, from: Data(
+            "[\(gymJSON("castle", 51.5653, -0.0926)),\(gymJSON("mileend", 51.5296, -0.0428))]".utf8))
+        assert(gyms[0].boulderGrades == (1...8).map(String.init), "Castle posts numbers, not V grades")
+        let t = Date(timeIntervalSince1970: 1_764_000_000)
+        func video(_ id: String, _ minutes: Double, at gym: Gym? = nil) -> PickedVideo {
+            PickedVideo(id: id, date: t.addingTimeInterval(minutes * 60), lat: gym.map { $0.lat + 0.0005 }, lng: gym?.lng, duration: 30)
+        }
+        // Castle in the evening (one video with no location), Mile End the next morning.
+        let plans = VideoSessions.plan([video("c2", 40, at: gyms[0]), video("m1", 900, at: gyms[1]),
+                                        video("c1", 0, at: gyms[0]), video("x", 20)], gyms: gyms, now: t.addingTimeInterval(86_400))
+        assert(plans.map(\.gymID) == ["castle", "mileend"])
+        assert(plans[0].videos.map(\.id) == ["c1", "x", "c2"], "Oldest first; a video with no place stays in its session")
+        assert(plans[0].start == t.addingTimeInterval(-VideoSessions.padding))
+        assert(plans[0].end == t.addingTimeInterval(40 * 60 + 30 + VideoSessions.padding))
+        // Two gyms on the same afternoon are two sessions; a far-away video has no gym.
+        let split = VideoSessions.plan([video("a", 0, at: gyms[0]), video("b", 60, at: gyms[1])], gyms: gyms)
+        assert(split.map(\.gymID) == ["castle", "mileend"])
+        let far = PickedVideo(id: "far", date: t, lat: 35.7, lng: 139.6)
+        assert(VideoSessions.plan([far], gyms: gyms).first?.gymID == nil)
+
+        // A linked video moves its climb to when it was filmed, widening the session; one
+        // from another day leaves it where it was.
+        let container = try ModelContainer(for: ClimbSession.self, Climb.self,
+                                          configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let session = ClimbSession(gymID: "castle", start: t, end: t.addingTimeInterval(7200), price: nil)
+        container.mainContext.insert(session)
+        let climb = Climb(discipline: .boulder, grade: Climb.ungraded, result: .send, at: session.end!, gymGrade: "5")
+        container.mainContext.insert(climb)
+        climb.session = session
+        assert(session.place(climb, filmedAt: t.addingTimeInterval(-600)))
+        assert(climb.loggedAt == t.addingTimeInterval(-600) && session.start == climb.loggedAt)
+        assert(!session.place(climb, filmedAt: t.addingTimeInterval(3 * 86_400)))
+        assert(climb.loggedAt == t.addingTimeInterval(-600) && session.end == t.addingTimeInterval(7200))
+        assert(VideoSessions.existingSession(gymID: "castle", start: t.addingTimeInterval(3600), end: t.addingTimeInterval(9000),
+                                             in: [session]) === session)
+        assert(VideoSessions.existingSession(gymID: "mileend", start: t, end: t, in: [session]) == nil)
+
+        // Times show as the gym's clock read, wherever the phone is.
+        let tokyo = TimeZone(identifier: "Asia/Tokyo")!
+        let style = Date.FormatStyle(locale: Locale(identifier: "en_GB")).hour().minute()
+        assert(Date(timeIntervalSince1970: 0).formatted(style, in: tokyo) == "09:00")
     }
 }

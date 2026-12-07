@@ -18,10 +18,13 @@ struct SessionView: View {
     @State private var confirmDelete = false
     /// At a gym with colour grades: log by colour (true) or by V grade.
     @State private var byColour = true
+    @State private var importingVideos = false
 
     private var scale: [ColourGrade] { model.colourScale(session.gymID) }
     private var addedGym: AddedGym? { model.addedGym(session.gymID) }
-    private var alternateGrades: [String] { addedGym?.alternateGrades(for: discipline) ?? [] }
+    private var alternateGrades: [String] { model.alternateGrades(session.gymID, discipline) }
+    /// Times show as the gym's clock read: local time at a gym you added abroad.
+    private var zone: TimeZone { model.timeZone(session.gymID) }
     private var grades: [String] { alternateGrades.isEmpty ? discipline.grades : alternateGrades }
     private var shown: Int { allGrades ? grades.count : min(discipline.commonCount, grades.count) }
     /// Colour circuits can use a standard V grade instead, including for comps.
@@ -37,7 +40,7 @@ struct SessionView: View {
                     if let gym { GymLogo(gym: gym, size: 48) }
                     VStack(alignment: .leading, spacing: 3) {
                         Text(gym?.name ?? "Unknown gym").font(.headline)
-                        Text(session.start.formatted(.dateTime.weekday(.wide).day().month().hour().minute()))
+                        Text(session.start.formatted(.dateTime.weekday(.wide).day().month().hour().minute(), in: zone))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -96,6 +99,12 @@ struct SessionView: View {
                           : "Tap \(usingColours ? "a colour" : "a grade") to log \(mode == .attempt ? "an" : "a") \(mode.title.lowercased())")
             }
 
+            Section {
+                Button("Add climbs from videos", systemImage: "video.badge.plus") { importingVideos = true }
+            } footer: {
+                Text("Pick several videos at once, label each one's grade, and they're logged at the time they were filmed.")
+            }
+
             if !session.climbs.isEmpty {
                 Section("This session") {
                     SessionTally(session: session)
@@ -128,7 +137,7 @@ struct SessionView: View {
                     .lineLimit(2...6)
             }
 
-            Section("Details") {
+            Section {
                 DatePicker("Started", selection: $session.start, in: ...(session.end ?? .now))
                 if let end = session.end {
                     DatePicker("Finished", selection: Binding(get: { end }, set: { session.end = $0 }),
@@ -138,6 +147,12 @@ struct SessionView: View {
                     TextField("Membership / pass", value: $session.price, format: .currency(code: "GBP"))
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
+                }
+            } header: {
+                Text("Details")
+            } footer: {
+                if zone.identifier != TimeZone.current.identifier {
+                    Text("Times are the gym's local time (\(zone.localizedName(for: .generic, locale: .current) ?? zone.identifier)).")
                 }
             }
 
@@ -154,7 +169,8 @@ struct SessionView: View {
                 }
             }
         }
-        .navigationTitle(session.isActive ? "Session" : session.start.formatted(.dateTime.day().month()))
+        .environment(\.timeZone, zone)
+        .navigationTitle(session.isActive ? "Session" : session.start.formatted(.dateTime.day().month(), in: zone))
         .inlineTitle()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -185,6 +201,7 @@ struct SessionView: View {
             }
         }
         .sensoryFeedback(.success, trigger: session.climbs.count)
+        .sheet(isPresented: $importingVideos) { VideoImportView(target: .session(session)) }
     }
 
     private var gradeGrid: some View {

@@ -10,6 +10,7 @@ struct LogView: View {
     @State private var starting: StartMode?
     @State private var opened: ClimbSession?
     @State private var openedClimb: OpenedClimb?
+    @State private var importingVideos = false
 
     enum StartMode: String, Identifiable { case live, past; var id: String { rawValue } }
 
@@ -19,6 +20,9 @@ struct LogView: View {
                 Section {
                     Button { opened = active } label: { ActiveSessionCard(session: active) }
                         .buttonStyle(.plain)
+                    Button { importingVideos = true } label: {
+                        Label("Log past sessions from videos", systemImage: "video.badge.plus")
+                    }
                 }
             } else {
                 Section {
@@ -27,6 +31,9 @@ struct LogView: View {
                     }
                     Button { starting = .past } label: {
                         Label("Log a past session", systemImage: "clock.arrow.circlepath")
+                    }
+                    Button { importingVideos = true } label: {
+                        Label("Log sessions from videos", systemImage: "video.badge.plus")
                     }
                 }
             }
@@ -68,6 +75,12 @@ struct LogView: View {
         .sheet(item: $starting) { mode in
             StartSessionSheet(past: mode == .past) { opened = $0 }
         }
+        .sheet(isPresented: $importingVideos) {
+            VideoImportView(target: .newSessions) { opened = $0 }
+        }
+        // Climbs with a linked video show the time it was filmed. Only once Photos access is
+        // given; this never asks for it.
+        .task { VideoLibrary.syncLinkedVideoTimes(sessions) }
     }
 
     private var monthGroups: [(title: String, sessions: [ClimbSession])] {
@@ -115,7 +128,8 @@ struct SessionRow: View {
             if let g = model.gym(session.gymID) { GymLogo(gym: g, size: 40) }
             VStack(alignment: .leading, spacing: 3) {
                 Text(model.gym(session.gymID)?.shortName ?? "Unknown gym").font(.headline)
-                Text(session.start.formatted(.dateTime.weekday(.abbreviated).day().month()) + " · " + formatDuration(session.duration))
+                Text(session.start.formatted(.dateTime.weekday(.abbreviated).day().month(), in: model.timeZone(session.gymID))
+                     + " · " + formatDuration(session.duration))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
@@ -276,9 +290,9 @@ struct StartSessionSheet: View {
 
 }
 
-/// Shared gym selection for both live and past sessions.
+/// Shared gym selection for live and past sessions, and sessions logged from videos.
 @MainActor
-private struct SessionGymPicker: View {
+struct SessionGymPicker: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Binding var selection: String

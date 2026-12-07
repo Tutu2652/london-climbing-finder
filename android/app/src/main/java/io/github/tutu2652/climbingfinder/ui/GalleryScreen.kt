@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Apartment
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -120,7 +119,20 @@ private enum class KindFilter(val title: String, val kind: MediaKind?) {
     ALL("All", null), PHOTOS("Photos", MediaKind.PHOTO), VIDEOS("Videos", MediaKind.VIDEO)
 }
 
-/** Every linked photo and video in a grid, filtered by kind, gym and sends. */
+/** Every climb, only sends (flashes included), only flashes, or only the ones you didn't get. */
+private enum class OutcomeFilter(val title: String, val result: ClimbResult?) {
+    ALL("All outcomes", null), SENDS("Sends", ClimbResult.SEND), FLASHES("Flashes", ClimbResult.FLASH),
+    ATTEMPTS("Attempts", ClimbResult.ATTEMPT);
+
+    fun matches(r: ClimbResult): Boolean = when (this) {
+        ALL -> true
+        SENDS -> r.isSend
+        FLASHES -> r == ClimbResult.FLASH
+        ATTEMPTS -> r == ClimbResult.ATTEMPT
+    }
+}
+
+/** Every linked photo and video in a grid, filtered by kind, gym, grade and outcome. */
 @Composable
 fun GalleryScreen() {
     val model = LocalModel.current
@@ -128,7 +140,8 @@ fun GalleryScreen() {
     val all = linkedMedia(model.logbook.sessions)
     var kind by rememberSaveable { mutableStateOf(KindFilter.ALL) }
     var gymID by rememberSaveable { mutableStateOf<String?>(null) }
-    var sendsOnly by rememberSaveable { mutableStateOf(false) }
+    var outcome by rememberSaveable { mutableStateOf(OutcomeFilter.ALL) }
+    var outcomeMenu by remember { mutableStateOf(false) }
     var gymMenu by remember { mutableStateOf(false) }
     var gradeKey by rememberSaveable { mutableStateOf<String?>(null) }
     var gradeMenu by remember { mutableStateOf(false) }
@@ -142,7 +155,7 @@ fun GalleryScreen() {
         (kind.kind == null || item.kind == kind.kind) &&
             (gymID == null || item.session.gymID == gymID) &&
             (gradeKey == null || gradeOptions(item.climb, gymColours).any { it.key == gradeKey }) &&
-            (!sendsOnly || item.climb.result.isSend)
+            outcome.matches(item.climb.result)
     }
     val gyms = all.map { it.session.gymID }.distinct().mapNotNull { model.gym(it) }.sortedBy { it.name }
     val resumed = rememberResumeCount()
@@ -214,8 +227,18 @@ fun GalleryScreen() {
                             }
                         }
                     }
-                    // Flashes count as sends; attempts are hidden.
-                    FilterChip("Sends only", sendsOnly, if (sendsOnly) Icons.Filled.CheckCircle else Icons.Outlined.Circle) { sendsOnly = !sendsOnly }
+                    // Sends include flashes; Attempts shows only the ones you didn't get.
+                    Box {
+                        FilterChip(outcome.title, outcome != OutcomeFilter.ALL, outcome.result?.icon ?: Icons.Outlined.Circle,
+                            trailing = Icons.Filled.KeyboardArrowDown) { outcomeMenu = true }
+                        DropdownMenu(outcomeMenu, { outcomeMenu = false }) {
+                            for (o in OutcomeFilter.entries) {
+                                DropdownMenuItem({ Text(o.title) }, { outcome = o; outcomeMenu = false },
+                                    leadingIcon = { if (outcome == o) Icon(Icons.Filled.Check, null) else Spacer(Modifier.size(24.dp)) },
+                                    trailingIcon = o.result?.let { r -> { Icon(r.icon, null, Modifier.size(18.dp)) } })
+                            }
+                        }
+                    }
                 }
             }
             items(shown, key = { it.key }) { ClimbMediaCell(it, shown) }
@@ -226,7 +249,7 @@ fun GalleryScreen() {
                         Icon(Icons.Filled.PhotoLibrary, null, tint = secondaryText, modifier = Modifier.size(40.dp))
                         Text(if (all.isEmpty()) "No photos or videos yet" else "Nothing matches", style = MaterialTheme.typography.titleMedium)
                         Text(if (all.isEmpty()) "Open a climb in a session and link a route photo or video from your gallery."
-                        else "Try showing all gyms and grades, or attempts too.",
+                        else "Try showing all gyms, grades and outcomes.",
                             style = MaterialTheme.typography.bodyMedium, color = secondaryText, textAlign = TextAlign.Center)
                     }
                 } else {

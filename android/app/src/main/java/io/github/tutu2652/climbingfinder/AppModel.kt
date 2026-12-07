@@ -12,6 +12,7 @@ import io.github.tutu2652.climbingfinder.core.AppRelease
 import io.github.tutu2652.climbingfinder.core.ClimbingData
 import io.github.tutu2652.climbingfinder.core.ColourGrade
 import io.github.tutu2652.climbingfinder.core.DealOption
+import io.github.tutu2652.climbingfinder.core.Discipline
 import io.github.tutu2652.climbingfinder.core.Eligibility
 import io.github.tutu2652.climbingfinder.core.Gym
 import io.github.tutu2652.climbingfinder.core.LogbookBackup
@@ -69,6 +70,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private val bundledLogos: Map<String, Pair<String, String?>>
     /** Colour charts from the copy built into the app, used when a downloaded copy lacks them. */
     private val bundledColourGrades: Map<String, List<ColourGrade>>
+    private val bundledBoulderGrades: Map<String, List<String>>
 
     val logbook = LogbookStore(File(app.filesDir, "logbook.json"), viewModelScope)
 
@@ -127,6 +129,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val bundled = ClimbingData.parse(app.assets.open("gyms.json").bufferedReader().use { it.readText() })
         bundledLogos = bundled.gyms.mapNotNull { g -> g.logo?.let { g.id to (it to g.logoBackground) } }.toMap()
         bundledColourGrades = bundled.gyms.filter { it.colourGrades.isNotEmpty() }.associate { it.id to it.colourGrades }
+        bundledBoulderGrades = bundled.gyms.filter { it.boulderGrades.isNotEmpty() }.associate { it.id to it.boulderGrades }
         // Start from the last website download unless this build carries newer research.
         val cached = runCatching { ClimbingData.parse(cacheFile.readText()) }.getOrNull()
         if (cached != null && cached.gyms.isNotEmpty() && (cached.lastResearchDate ?: "") >= (bundled.lastResearchDate ?: "")) {
@@ -168,6 +171,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun logo(g: Gym): Pair<String, String?>? = g.logo?.let { it to g.logoBackground } ?: bundledLogos[g.id]
 
     /** The gym's own colour chart from gyms.json, falling back to the copy built into the app. */
+    /**
+     * The gym's own grade labels to log by, easiest first, instead of V or French grades: those of a
+     * gym you added, or a listed gym's own boulder numbers (The Castle's 1–8). Empty for standard grades.
+     */
+    fun alternateGrades(gymID: String, discipline: Discipline): List<String> {
+        addedGym(gymID)?.let { return it.alternateGrades(discipline) }
+        if (discipline != Discipline.BOULDER) return emptyList()
+        return gym(gymID)?.boulderGrades?.takeIf { it.isNotEmpty() } ?: bundledBoulderGrades[gymID].orEmpty()
+    }
+
     fun gymColourChart(gymID: String): List<ColourGrade> =
         gym(gymID)?.colourGrades?.takeIf { it.isNotEmpty() } ?: bundledColourGrades[gymID].orEmpty()
 

@@ -25,6 +25,7 @@ struct AttemptCountField: View {
 
 @MainActor
 struct ClimbMediaRow: View {
+    @Environment(AppModel.self) private var model
     let climb: Climb
     var body: some View {
         // One line: outcome icon, colour dot and the grade that counts, outcome, media, time.
@@ -48,7 +49,7 @@ struct ClimbMediaRow: View {
             if climb.videoAssetID != nil {
                 Image(systemName: "video").foregroundStyle(.secondary).accessibilityLabel("Video linked")
             }
-            Text(climb.loggedAt.formatted(date: .omitted, time: .shortened))
+            Text(climb.loggedAt.formatted(.dateTime.hour().minute(), in: model.timeZone(climb.session?.gymID ?? "")))
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
         }
         .lineLimit(1)
@@ -94,6 +95,8 @@ struct ClimbMediaView: View {
     @State private var photoLink = MediaLinkState()
     @State private var videoLink = MediaLinkState()
 
+    private var zone: TimeZone { model.timeZone(climb.session?.gymID ?? "") }
+
     /// Boulders and ropes only matter where the gym has ropes, or the climb is already a rope.
     private var showsDiscipline: Bool {
         climb.gymGrade == nil && (climb.discipline == .rope || climb.session.flatMap { model.gym($0.gymID) }?.type.contains("ropes") == true)
@@ -116,7 +119,8 @@ struct ClimbMediaView: View {
                 .pickerStyle(.segmented)
                 .onChange(of: climb.resultRaw) { if climb.result != .send { climb.attemptCount = nil } }
                 if climb.result == .send { AttemptCountField(count: $climb.attemptCount) }
-                LabeledContent("Logged", value: climb.loggedAt.formatted(date: .abbreviated, time: .shortened))
+                LabeledContent(climb.videoAssetID == nil ? "Logged" : "Filmed",
+                               value: climb.loggedAt.formatted(.dateTime.day().month().year().hour().minute(), in: zone))
                 if showsDiscipline {
                     Picker("Discipline", selection: Binding(get: { climb.discipline }, set: { climb.setDiscipline($0) })) {
                         ForEach(Discipline.allCases) { Text($0.title).tag($0) }
@@ -138,7 +142,7 @@ struct ClimbMediaView: View {
                     }
                 } else if let loggedGrade = climb.gymGrade {
                     SwitchRow(isOn: $climb.isComp) { Text("Comp route") }
-                    let grades = climb.session.flatMap { model.addedGym($0.gymID) }?.alternateGrades(for: climb.discipline) ?? []
+                    let grades = climb.session.map { model.alternateGrades($0.gymID, climb.discipline) } ?? []
                     let choices = grades.contains(loggedGrade) ? grades : [loggedGrade] + grades
                     Picker("Grade", selection: $climb.gymGrade) {
                         ForEach(choices, id: \.self) { Text($0).tag(String?.some($0)) }
@@ -149,6 +153,18 @@ struct ClimbMediaView: View {
                     Picker(climb.isComp ? "Felt grade" : "Grade", selection: $climb.grade) {
                         if climb.isComp { Text("No grade").tag(Climb.ungraded) }
                         ForEach(climb.discipline.grades.indices, id: \.self) { Text(climb.discipline.grades[$0]).tag($0) }
+                    }
+                    // Logged by V grade at a gym with its own numbers (Castle's 1–8): switch it over.
+                    let own = climb.session.map { model.alternateGrades($0.gymID, climb.discipline) } ?? []
+                    if !own.isEmpty {
+                        Picker("Gym grade", selection: Binding(get: { climb.gymGrade }, set: { label in
+                            guard let label else { return }
+                            climb.gymGrade = label
+                            climb.grade = Climb.ungraded
+                        })) {
+                            Text("Not set").tag(String?.none)
+                            ForEach(own, id: \.self) { Text($0).tag(String?.some($0)) }
+                        }
                     }
                 }
             } footer: {
@@ -169,7 +185,12 @@ struct ClimbMediaView: View {
             LinkedMediaSection(assetID: $climb.routePhotoAssetID, kind: .photo, media: photoMedia, link: photoLink) {
                 fullScreen = .photo
             }
-            LinkedMediaSection(assetID: $climb.videoAssetID, kind: .video, media: videoMedia, link: videoLink) {
+            LinkedMediaSection(assetID: $climb.videoAssetID, kind: .video, media: videoMedia, link: videoLink,
+                               linked: { asset in
+                                   // Log the climb at the time the video was filmed.
+                                   if let date = asset.creationDate { climb.session?.place(climb, filmedAt: date) }
+                                   try? context.save()
+                               }) {
                 fullScreen = .video
             }
             Section {
@@ -327,6 +348,8 @@ private struct LinkedMediaSection: View {
     let kind: LinkedMediaKind
     let media: LinkedMediaLoader
     @Bindable var link: MediaLinkState
+    /// Called once an item from Photos is linked.
+    var linked: ((PHAsset) -> Void)? = nil
     let showFullScreen: () -> Void
 
     var body: some View {
@@ -442,6 +465,7 @@ private struct LinkedMediaSection: View {
         }
         save(id)
         link.pendingID = nil
+        if assetID == id { linked?(asset) }
     }
 
     private func save(_ id: String?) {

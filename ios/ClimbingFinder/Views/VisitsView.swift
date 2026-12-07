@@ -134,13 +134,15 @@ func monthGroups(_ sessions: [ClimbSession]) -> [(title: String, sessions: [Clim
 /// One visit in a gym's list: date, length, sends, top grade.
 @MainActor
 struct VisitRow: View {
+    @Environment(AppModel.self) private var model
     let session: ClimbSession
     var body: some View {
+        let zone = model.timeZone(session.gymID)
         HStack {
             VStack(alignment: .leading, spacing: 3) {
-                Text(session.start.formatted(.dateTime.weekday(.wide).day().month()))
+                Text(session.start.formatted(.dateTime.weekday(.wide).day().month(), in: zone))
                     .font(.headline)
-                Text(session.start.formatted(date: .omitted, time: .shortened) + " · " + formatDuration(session.duration)
+                Text(session.start.formatted(.dateTime.hour().minute(), in: zone) + " · " + formatDuration(session.duration)
                      + (session.isActive ? " · now" : ""))
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -169,18 +171,19 @@ struct VisitDetailView: View {
     var body: some View {
         let gym = model.gym(session.gymID)
         let climbs = session.climbs.sorted { $0.loggedAt < $1.loggedAt }
+        let zone = model.timeZone(session.gymID)
         List {
             Section {
                 HStack(spacing: 12) {
                     if let gym { GymLogo(gym: gym, size: 48) }
                     VStack(alignment: .leading, spacing: 3) {
                         Text(gym?.name ?? "Unknown gym").font(.headline)
-                        Text(session.start.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
+                        Text(session.start.formatted(.dateTime.weekday(.wide).day().month(.wide).year(), in: zone))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                LabeledContent("Time", value: session.start.formatted(date: .omitted, time: .shortened)
-                               + (session.end.map { "–" + $0.formatted(date: .omitted, time: .shortened) } ?? ""))
+                LabeledContent("Time", value: session.start.formatted(.dateTime.hour().minute(), in: zone)
+                               + (session.end.map { "–" + $0.formatted(.dateTime.hour().minute(), in: zone) } ?? ""))
                 LabeledContent("Length", value: formatDuration(session.duration))
                 LabeledContent("Entry", value: session.price.map(formatPrice) ?? "Membership / pass")
                 if session.feeling > 0 {
@@ -207,7 +210,7 @@ struct VisitDetailView: View {
                 }
             }
         }
-        .navigationTitle(session.start.formatted(.dateTime.day().month()))
+        .navigationTitle(session.start.formatted(.dateTime.day().month(), in: model.timeZone(session.gymID)))
         .inlineTitle()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

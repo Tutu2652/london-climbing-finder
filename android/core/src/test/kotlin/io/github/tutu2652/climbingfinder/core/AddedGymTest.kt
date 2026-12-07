@@ -101,6 +101,9 @@ class AddedGymTest {
     @Test fun customGymGradesSurviveBackupsWithoutBecomingVGrades() {
         val banana = tokyo.copy(name = "香蕉攀岩", boulderGrading = GymGrading.BANANA)
         assertEquals((0..20).map(Int::toString), banana.alternateGrades(Discipline.BOULDER))
+        val japanese = tokyo.copy(boulderGrading = GymGrading.JAPANESE).alternateGrades(Discipline.BOULDER)
+        assertEquals(listOf("10級", "9級"), japanese.take(2))
+        assertEquals(listOf("1級", "初段", "二段"), japanese.subList(9, 12))
         val edited = banana.copy(boulderGrading = GymGrading.CUSTOM,
             boulderGradeLabels = GymGrading.parseLabels("入门，G1, G2"))
         assertTrue(edited.isValid)

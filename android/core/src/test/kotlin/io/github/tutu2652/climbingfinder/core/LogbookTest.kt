@@ -230,6 +230,14 @@ class LogbookTest {
             data.gyms.single().colourGrades)
     }
 
+    @Test fun readsOwnBoulderGradesFromGymData() {
+        fun gym(grades: String) = ClimbingData.parse("""{"gyms":[{"id":"g","name":"G","brand":"B","type":"bouldering",
+            "zone":1,"lat":51.5,"lng":0.0,"payg":{},"boulder_grades":$grades}]}""").gyms.single().boulderGrades
+        assertEquals((1..8).map(Int::toString), gym("""["1","2","3","4","5","6","7","8"]"""))
+        assertEquals(emptyList(), gym("""["1","1"]"""), "Duplicates make the list unusable")
+        assertEquals(emptyList(), gym("""{"bad":1}"""), "A malformed list is ignored, not fatal")
+    }
+
     @Test fun logOrderAndEditing() {
         val start = Instant.parse("2026-11-06T17:00:00Z")
         val end = start.plusSeconds(3600)

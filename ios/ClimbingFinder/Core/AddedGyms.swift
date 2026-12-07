@@ -3,7 +3,7 @@ import Foundation
 /// The scales a personal gym can use. Standard V and French grades use the existing
 /// logbook indexes. Other scales keep the gym's label on each climb.
 enum GymGrading: String, Codable, CaseIterable, Identifiable {
-    case v, font, colour, banana, french, yds, uiaa, ewbank, custom
+    case v, font, colour, banana, japanese, french, yds, uiaa, ewbank, custom
 
     var id: String { rawValue }
     var title: String {
@@ -12,6 +12,7 @@ enum GymGrading: String, Codable, CaseIterable, Identifiable {
         case .font: "Fontainebleau"
         case .colour: "Colour circuits"
         case .banana: "Banana Climbing (香蕉攀岩)"
+        case .japanese: "Japanese 級/段 (e.g. B-PUMP)"
         case .french: "French sport"
         case .yds: "Yosemite Decimal"
         case .uiaa: "UIAA"
@@ -20,9 +21,11 @@ enum GymGrading: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    static let boulderChoices: [Self] = [.v, .font, .colour, .banana, .custom]
+    static let boulderChoices: [Self] = [.v, .font, .colour, .banana, .japanese, .custom]
     static let ropeChoices: [Self] = [.french, .yds, .uiaa, .ewbank, .custom]
     static let numberedLabels = (1...10).map(String.init)
+    /// Kyu counting down to 1級, then dan counting up, as Japanese gyms such as B-PUMP post them.
+    static let japaneseLabels = (1...10).reversed().map { "\($0)級" } + ["初段", "二段", "三段", "四段", "五段"]
 
     func labels(custom: [String]?) -> [String] {
         switch self {
@@ -30,6 +33,7 @@ enum GymGrading: String, Codable, CaseIterable, Identifiable {
             return ["1", "2", "3", "3+", "4", "4+", "5", "5+", "6A", "6A+", "6B", "6B+", "6C", "6C+",
                     "7A", "7A+", "7B", "7B+", "7C", "7C+", "8A", "8A+", "8B", "8B+", "8C", "8C+", "9A"]
         case .banana: return custom ?? (0...20).map(String.init)
+        case .japanese: return custom ?? Self.japaneseLabels
         case .yds:
             return (1...9).map { "5.\($0)" } + (10...15).flatMap { n in
                 ["a", "b", "c", "d"].map { "5.\(n)\($0)" }
@@ -44,7 +48,7 @@ enum GymGrading: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var usesEditableLabels: Bool { self == .custom || self == .banana }
+    var usesEditableLabels: Bool { self == .custom || self == .banana || self == .japanese }
 
     static func parseLabels(_ input: String) -> [String] {
         input.components(separatedBy: CharacterSet(charactersIn: ",，").union(.newlines))

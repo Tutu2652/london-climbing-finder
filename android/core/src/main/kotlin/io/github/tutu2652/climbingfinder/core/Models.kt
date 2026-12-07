@@ -106,6 +106,8 @@ data class Gym(
     val temporaryHours: Map<String, List<String>>?,
     /** The gym's bouldering colours, easiest first, from its grade chart; empty if it doesn't grade by colour. */
     val colourGrades: List<ColourGrade> = emptyList(),
+    /** The gym's own boulder grades, easiest first, for a gym that posts its own numbers (The Castle's 1–8); empty otherwise. */
+    val boulderGrades: List<String> = emptyList(),
     /**
      * Cheap slots only some climbers can get (women+ sessions, local residents). Priced only for
      * climbers who qualify; see [Eligibility]. Kept apart from [magicSlots] so older app versions,
@@ -176,6 +178,9 @@ data class Gym(
                     val r = e.str("grades")?.let { ColourGrade.parseRange(it) }
                     ColourGrade(name, r?.first, r?.second)
                 },
+                // A malformed list is ignored, like colour_grades.
+                boulderGrades = runCatching { o.strings("boulder_grades") }.getOrNull()
+                    ?.takeIf { GymGrading.validLabels(it) }.orEmpty(),
                 logo = o.str("logo"),
                 logoBackground = o.str("logo_background"),
                 about = o.str("about"),

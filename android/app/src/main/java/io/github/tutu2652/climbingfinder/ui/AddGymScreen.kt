@@ -346,6 +346,7 @@ private fun GymGradingField(
                     Text(when {
                         !valid -> "Use up to 60 distinct labels, with at most 24 characters per label."
                         grading == GymGrading.BANANA -> "Defaults to 0–20. Enter your branch’s labels separated by commas to change them."
+                        grading == GymGrading.JAPANESE -> "Defaults to 10級–1級, then 初段–五段. Enter the gym’s labels separated by commas to change them."
                         else -> "Separate labels with commas, for example 1, 2, 3, 4. Defaults to 1–10."
                     })
                 })

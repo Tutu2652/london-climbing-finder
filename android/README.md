@@ -19,7 +19,7 @@ rating and favourite heart.
 
 Open a logged climb to link a route photo and a video from the phone's gallery.
 **Highlights** at the top of the Log tab shows them, newest first, with **See all** for a
-grid you can filter by photos or videos, gym and sends; tap one to open its climb. Only the
+grid you can filter by photos or videos, gym, grade and outcome (sends, flashes or attempts); tap one to open its climb. Only the
 link is saved: the original stays in the gallery. Backups carry each link as text, with the
 file's size and date taken. Android forgets picked items when the app is reinstalled, so
 after restoring a backup the app asks for access to your photos and videos and finds each

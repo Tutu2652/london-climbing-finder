@@ -15,6 +15,8 @@ struct AddGymView: View {
     let editing: AddedGym?
     /// Called with the saved gym's id.
     var onSave: (String) -> Void
+    /// Where a new gym's pin starts, such as where a climbing video was filmed.
+    private let startPin: CLLocationCoordinate2D?
 
     @State private var name: String
     @State private var area = ""
@@ -44,10 +46,16 @@ struct AddGymView: View {
     /// What the last lookup filled in, so a later one replaces those but never what you typed.
     @State private var filled: [String: String] = [:]
 
-    init(editing: AddedGym? = nil, name: String = "", defaultBoulderGrading: GymGrading = .v, onSave: @escaping (String) -> Void = { _ in }) {
+    init(editing: AddedGym? = nil, name: String = "", pinAt: CLLocationCoordinate2D? = nil,
+         defaultBoulderGrading: GymGrading = .v, onSave: @escaping (String) -> Void = { _ in }) {
         self.editing = editing
         self.onSave = onSave
+        startPin = editing == nil ? pinAt : nil
         _name = State(initialValue: editing?.name ?? name)
+        if editing == nil, let c = pinAt {
+            _pin = State(initialValue: c)
+            _camera = State(initialValue: .region(MKCoordinateRegion(center: c, latitudinalMeters: 1500, longitudinalMeters: 1500)))
+        }
         guard let g = editing else { return }
         _area = State(initialValue: g.area)
         _country = State(initialValue: g.country ?? "")
@@ -188,6 +196,8 @@ struct AddGymView: View {
                 }
             }
             .navigationTitle(editing == nil ? "Add a gym" : "Edit gym")
+            // Fill in the address, country and time zone for a pin placed from a video.
+            .task { if let c = startPin { await place(c, move: false) } }
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -281,7 +291,8 @@ struct AddGymView: View {
                 Text("Use up to 60 distinct labels, with at most 24 characters per label.").font(.footnote).foregroundStyle(Color.warn)
             } else {
                 Text(system == .banana ? "Defaults to 0–20. Enter your branch’s labels separated by commas to change them."
-                                        : "Separate labels with commas, for example 1, 2, 3, 4. Defaults to 1–10.")
+                     : system == .japanese ? "Defaults to 10級–1級, then 初段–五段. Enter the gym’s labels separated by commas to change them."
+                     : "Separate labels with commas, for example 1, 2, 3, 4. Defaults to 1–10.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }

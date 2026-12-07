@@ -16,18 +16,20 @@ enum class GymGrading(val title: String) {
     @SerialName("font") FONT("Fontainebleau"),
     @SerialName("colour") COLOUR("Colour circuits"),
     @SerialName("banana") BANANA("Banana Climbing (香蕉攀岩)"),
+    @SerialName("japanese") JAPANESE("Japanese 級/段 (e.g. B-PUMP)"),
     @SerialName("french") FRENCH("French sport"),
     @SerialName("yds") YDS("Yosemite Decimal"),
     @SerialName("uiaa") UIAA("UIAA"),
     @SerialName("ewbank") EWBANK("Ewbank"),
     @SerialName("custom") CUSTOM("Custom labels");
 
-    val usesEditableLabels: Boolean get() = this == CUSTOM || this == BANANA
+    val usesEditableLabels: Boolean get() = this == CUSTOM || this == BANANA || this == JAPANESE
 
     fun labels(custom: List<String>?): List<String> = when (this) {
         FONT -> listOf("1", "2", "3", "3+", "4", "4+", "5", "5+", "6A", "6A+", "6B", "6B+", "6C", "6C+",
             "7A", "7A+", "7B", "7B+", "7C", "7C+", "8A", "8A+", "8B", "8B+", "8C", "8C+", "9A")
         BANANA -> custom ?: (0..20).map(Int::toString)
+        JAPANESE -> custom ?: JAPANESE_LABELS
         YDS -> (1..9).map { "5.$it" } + (10..15).flatMap { n -> listOf("a", "b", "c", "d").map { "5.$n$it" } }
         UIAA -> listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
             .flatMap { listOf(it + "−", it, it + "+") }
@@ -37,7 +39,9 @@ enum class GymGrading(val title: String) {
     }
 
     companion object {
-        val boulderChoices = listOf(V, FONT, COLOUR, BANANA, CUSTOM)
+        /** Kyu counting down to 1級, then dan counting up, as Japanese gyms such as B-PUMP post them. */
+        val JAPANESE_LABELS = (10 downTo 1).map { "${it}級" } + listOf("初段", "二段", "三段", "四段", "五段")
+        val boulderChoices = listOf(V, FONT, COLOUR, BANANA, JAPANESE, CUSTOM)
         val ropeChoices = listOf(FRENCH, YDS, UIAA, EWBANK, CUSTOM)
 
         fun parseLabels(input: String): List<String> =

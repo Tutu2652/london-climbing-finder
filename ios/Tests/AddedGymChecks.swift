@@ -41,6 +41,10 @@ struct AddedGymChecks {
         banana.name = "香蕉攀岩"
         banana.boulderGrading = .banana
         assert(banana.alternateGrades(for: .boulder) == (0...20).map(String.init))
+        var japanese = gym
+        japanese.boulderGrading = .japanese
+        let kyuDan = japanese.alternateGrades(for: .boulder)
+        assert(japanese.isValid && kyuDan.prefix(2) == ["10級", "9級"] && Array(kyuDan[9...11]) == ["1級", "初段", "二段"])
         banana.boulderGradeLabels = GymGrading.parseLabels("入门，G1, G2")
         assert(banana.isValid && banana.alternateGrades(for: .boulder) == ["入门", "G1", "G2"])
         let local = Climb(discipline: .boulder, grade: 1, result: .send, gymGrade: "G1")

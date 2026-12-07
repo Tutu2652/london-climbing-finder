@@ -55,7 +55,9 @@ The iPhone and Android apps have a logbook. Start a session when you get to the 
 tap a hold colour or V grade each time you finish a problem, as a flash, send or attempt.
 At gyms that grade by colour, each colour shows its V range. The session keeps a running
 tally, hardest first. Open any climb to set the grade it felt or link a route photo or
-video. **Highlights** at the top of the Log tab shows those photos and videos, newest
+video; on the iPhone you can also pick several videos and log them as climbs, at the time
+each was filmed, with the session worked out from when and where they were filmed.
+**Highlights** at the top of the Log tab shows those photos and videos, newest
 first; tap one to open its climb. The Log and Stats tabs add it all up: sends, top
 grades, a grade pyramid and what you spent.
 

@@ -3,7 +3,7 @@ set -eu
 cd "${0:A:h:h:h}"
 CHECK_DIR=$(mktemp -d /tmp/climb-logbook-tests.XXXXXX)
 trap 'rm -rf "$CHECK_DIR"' EXIT
-CORE=(ios/ClimbingFinder/Core/{Logbook,ColourGrades,AddedGyms,Models,Pricing}.swift)
+CORE=(ios/ClimbingFinder/Core/{Logbook,ColourGrades,AddedGyms,Models,Pricing,VideoSessions}.swift)
 xcrun swiftc -parse-as-library "${CORE[@]}" ios/Tests/LogbookChecks.swift -o "$CHECK_DIR/checks"
 "$CHECK_DIR/checks"
 xcrun swiftc -parse-as-library "${CORE[@]}" ios/Tests/AddedGymChecks.swift -o "$CHECK_DIR/added-gyms"

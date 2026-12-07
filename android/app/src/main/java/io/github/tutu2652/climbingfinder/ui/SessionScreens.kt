@@ -141,7 +141,7 @@ fun SessionLogScreen(id: String) {
             last == null || last.discipline != Discipline.BOULDER || last.comp || last.colour != null)
     }
     val scale = model.colourScale(session.gymID)
-    val alternateGrades = addedGym?.alternateGrades(discipline).orEmpty()
+    val alternateGrades = model.alternateGrades(session.gymID, discipline)
     val grades = alternateGrades.ifEmpty { discipline.grades }
     val colourGradable = discipline == Discipline.BOULDER && !comp && alternateGrades.isEmpty() && addedGym?.boulderGrading != GymGrading.V
     val usingColours = colourGradable && byColour && scale.isNotEmpty()
@@ -693,7 +693,7 @@ fun ClimbScreen(sessionID: String, climbID: String, playVideo: Boolean = false, 
                     }
                 }
             } else if (climb.gymGrade != null) Box {
-                val grades = session?.let { model.addedGym(it.gymID) }?.alternateGrades(climb.discipline).orEmpty()
+                val grades = session?.let { model.alternateGrades(it.gymID, climb.discipline) }.orEmpty()
                 val choices = (listOfNotNull(climb.gymGrade) + grades).distinct()
                 LabeledRow("Grade", climb.gradeLabel) { gradeMenu = true }
                 DropdownMenu(gradeMenu, { gradeMenu = false }) {

@@ -159,13 +159,35 @@ struct ClimbGalleryView: View {
     @State private var kind = KindFilter.all
     @State private var gymID: String?
     @State private var grade: GradeFilter?
-    @State private var sendsOnly = false
+    @State private var outcome = OutcomeFilter.all
     @State private var managingAccess = false
     @State private var opened: OpenedClimb?
 
     enum KindFilter: String, CaseIterable, Identifiable {
         case all = "All", photos = "Photos", videos = "Videos"
         var id: Self { self }
+    }
+
+    /// Show every climb, only sends (flashes included), only flashes, or only the ones you didn't get.
+    enum OutcomeFilter: String, CaseIterable, Identifiable {
+        case all = "All outcomes", sends = "Sends", flashes = "Flashes", attempts = "Attempts"
+        var id: Self { self }
+        var icon: String {
+            switch self {
+            case .all: return "circle.dashed"
+            case .sends: return ClimbResult.send.icon
+            case .flashes: return ClimbResult.flash.icon
+            case .attempts: return ClimbResult.attempt.icon
+            }
+        }
+        func matches(_ r: ClimbResult) -> Bool {
+            switch self {
+            case .all: return true
+            case .sends: return r.isSend
+            case .flashes: return r == .flash
+            case .attempts: return r == .attempt
+            }
+        }
     }
 
     /// The chosen gym's colours, easiest first, when it grades by colour; else empty.
@@ -179,7 +201,7 @@ struct ClimbGalleryView: View {
             (kind == .all || (kind == .photos) == (item.kind == .photo))
                 && (gymID == nil || item.climb.session?.gymID == gymID)
                 && (grade.map { GradeFilter.of(item.climb, byColour: byColour).contains($0) } ?? true)
-                && (!sendsOnly || item.climb.result.isSend)
+                && outcome.matches(item.climb.result)
         }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -210,10 +232,13 @@ struct ClimbGalleryView: View {
                         } label: {
                             FilterChip(title: grade?.title ?? "All grades", systemImage: "chart.bar", on: grade != nil, menu: true)
                         }
-                        Button { sendsOnly.toggle() } label: {
-                            FilterChip(title: "Sends only", systemImage: sendsOnly ? "checkmark.circle.fill" : "circle", on: sendsOnly, menu: false)
+                        Menu {
+                            Picker("Outcome", selection: $outcome) {
+                                ForEach(OutcomeFilter.allCases) { Label($0.rawValue, systemImage: $0.icon).tag($0) }
+                            }
+                        } label: {
+                            FilterChip(title: outcome.rawValue, systemImage: outcome.icon, on: outcome != .all, menu: true)
                         }
-                        .accessibilityAddTraits(sendsOnly ? .isSelected : [])
                     }
                     .buttonStyle(.plain)
                 }
@@ -233,7 +258,7 @@ struct ClimbGalleryView: View {
                                            systemImage: "photo.on.rectangle",
                                            description: Text(all.isEmpty
                                                              ? "Open a climb in a session and link a route photo or video from Photos."
-                                                             : "Try showing all gyms and grades, or attempts too."))
+                                                             : "Try showing all gyms, grades and outcomes."))
                 } else {
                     Text(summary(shown))
                         .font(.footnote).foregroundStyle(.secondary)
