@@ -232,7 +232,7 @@ struct StartSessionSheet: View {
                     }
                 } footer: {
                     Text(onPass ? "Logged as £0, so it isn't counted in what you spend on day passes."
-                                : "Filled in from the gym's \(model.concession ? "concession" : "adult") price at that time. Change it if you paid something else.")
+                                : "Filled in from the gym's \(model.climberLabel.lowercased()) price at that time. Change it if you paid something else.")
                 }
             }
             .navigationTitle(past ? "Log a past session" : "Start a session")

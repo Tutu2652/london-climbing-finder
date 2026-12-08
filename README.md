@@ -195,12 +195,15 @@ Each `limited_promotions` entry has an `expires` date (`YYYY-MM-DD`) or `null`.
 
 ### Prices only some climbers get, and one-off events
 
-- **`restricted_slots`** holds cheap slots that need something the site can't check, such
-  as women+ sessions (`"women_only": true`) or local-resident days
-  (`"postcodes": ["SE16"]`, by postcode district). They look like `magic_slots` plus a
-  `source`. The website and the command line list them on the gym but never price them.
-  The phone apps price them only for climbers whose More → Prices for you settings match.
-  They stay out of `magic_slots` so older app versions never offer them to everyone.
+- **`concession_eligibility`** records who can buy a gym's standard concession day pass.
+  Give it an `eligible_for` list of eligibility codes and an official `source` URL.
+  The iPhone app combines the categories selected in **More → Prices for you**. Student-only
+  offers still require the Student setting.
+- **`restricted_slots`** holds special rates for women+ sessions (`"women_only": true`),
+  local residents (`"postcodes": ["SE16"]`, by postcode district), or another eligibility
+  category (`"eligible_for": ["bmc_member"]`). Give each slot a `source`. Public price
+  comparisons omit these rates. Keep eligibility-code slots separate from women+ and
+  postcode slots for compatibility with older phone apps.
 - **`events`** holds one-off events at a gym: `date` (`YYYY-MM-DD`), optional `end_date`,
   `start`, `end`, `details`, `url` and `price`, plus a required `title` and `source`.
   Every copy hides an event the day after it ends, so past ones can stay in the file.

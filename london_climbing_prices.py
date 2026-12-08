@@ -236,12 +236,34 @@ def _offpeak_windows(gym):
     return w if isinstance(w, list) else [w]
 
 
-def applicable_price(gym, when, concession=False, bank_holiday=None):
+def _pricing_slots(gym, discounts):
+    slots = gym.get("magic_slots", [])
+    if not discounts:
+        return slots
+    return slots + [
+        slot for slot in gym.get("restricted_slots", [])
+        if not slot.get("women_only") and not slot.get("postcodes")
+        and discounts.intersection(slot.get("eligible_for", []))
+    ]
+
+
+def _has_concession(gym, student, discounts):
+    if student:
+        return True
+    categories = set(discounts)
+    if "emergency_services_fire" in categories:
+        categories.add("emergency_services")
+    if {"blue_light", "emergency_services"} <= categories:
+        categories.add("blue_light_emergency")
+    return bool(categories.intersection(gym.get("concession_eligibility", {}).get("eligible_for", [])))
+
+
+def applicable_price(gym, when, concession=False, bank_holiday=None, discounts=frozenset()):
     """
     Return (price, label) for a gym at datetime `when`.
 
-    label is one of: 'magic', 'off-peak', 'peak', or None if no price is known.
     `concession=True` uses student/concession rates where available.
+    `discounts` is a set of eligibility codes for the personalised comparison.
     `bank_holiday` overrides the bank-holiday lookup (True/False); None looks it up.
     """
     day_name = WEEKDAYS[when.weekday()]
@@ -256,9 +278,9 @@ def applicable_price(gym, when, concession=False, bank_holiday=None):
     else:
         is_bh = bank_holiday
 
-    # 1) Special cheap "magic" slots win if we are inside one.
+    student = concession or "student" in discounts
     best_magic = None
-    for slot in gym.get("magic_slots", []):
+    for slot in _pricing_slots(gym, discounts):
         if day_name in slot.get("days", []) and _in_window(
             day_name, minutes, {"days": slot["days"], "start": slot["start"], "end": slot["end"]}
         ):
@@ -270,19 +292,19 @@ def applicable_price(gym, when, concession=False, bank_holiday=None):
                 continue
             label = slot.get("label", "magic")
             # Student / concession slots only count for concession holders.
-            if "concession" in label.lower() and not concession:
+            if "concession" in label.lower() and not student:
                 continue
             # Board-only slots aren't standard entry — don't price them.
             # (Keeps parity with the site's JS `applicable()`.)
             if re.search(r"board[- ]?only", label, flags=re.I):
                 continue
-            if "off peak" in label.lower() or "off-peak" in label.lower():
+            if slot.get("eligible_for") or re.search(r"off[- ]?peak", label, flags=re.I):
                 full = label + (" (pre-book)" if slot.get("prebook") else "")
             else:
                 full = "super off-peak (%s%s)" % (label, ", pre-book" if slot.get("prebook") else "")
             if best_magic is None or slot["price"] < best_magic[0]:
                 best_magic = (slot["price"], full)
-    if best_magic:
+    if best_magic and not discounts:
         return best_magic
 
     # 2) Off-peak vs peak (a gym may have several off-peak windows).
@@ -294,23 +316,24 @@ def applicable_price(gym, when, concession=False, bank_holiday=None):
     )
     concession_only = any(w.get("concession_only") for w in windows)
 
-    if concession:
-        off = payg.get("concession_offpeak")
-        peak = payg.get("concession_peak")
-    else:
-        off = payg.get("adult_offpeak")
-        peak = payg.get("adult_peak")
-        if concession_only:
-            off = None  # adult cannot use the off-peak rate at this gym
+    def base_price(peak, off, prefix=""):
+        if is_offpeak and off is not None:
+            return (off, prefix + "off-peak")
+        if peak is not None:
+            return (peak, prefix + "peak")
+        if off is not None and not windows:
+            return (off, prefix + "off-peak")
+        return (None, None)
 
-    if is_offpeak and off is not None:
-        return (off, "off-peak")
-    if peak is not None:
-        return (peak, "peak")
-    # No peak price known: only fall back for flat-priced gyms (no off-peak window).
-    if off is not None and not windows:
-        return (off, "off-peak")
-    return (None, None)
+    adult = base_price(payg.get("adult_peak"), None if concession_only else payg.get("adult_offpeak"))
+    eligible = _has_concession(gym, student, discounts)
+    reduced = base_price(payg.get("concession_peak"), payg.get("concession_offpeak"),
+                         "concession " if discounts else "") if eligible else adult
+    if not discounts:
+        return reduced
+    # With a profile, an eligible ordinary rate can still be cheaper than a special.
+    choices = [rate for rate in (best_magic, adult, reduced) if rate and rate[0] is not None]
+    return min(choices, key=lambda rate: rate[0], default=(None, None))
 
 
 # --------------------------------------------------------------------------- #
@@ -333,7 +356,7 @@ def cheapest(data, when, concession=False, gym_type=None, zone=None):
     return rows
 
 
-def _price_intervals(gym, date, start, end, step):
+def _price_intervals(gym, date, start, end, step, discounts=frozenset()):
     """Sample once per constant-price interval, on the grid anchored at start."""
     if step == 0:
         raise ValueError("step must be nonzero")
@@ -349,7 +372,7 @@ def _price_intervals(gym, date, start, end, step):
                 boundaries.add(sample)
 
     day = WEEKDAYS[date.weekday()]
-    for window in _offpeak_windows(gym) + gym.get("magic_slots", []):
+    for window in _offpeak_windows(gym) + _pricing_slots(gym, discounts):
         if day in window["days"]:
             add_boundary(window["start"])
             add_boundary(window["end"])
@@ -359,7 +382,7 @@ def _price_intervals(gym, date, start, end, step):
     return zip(ordered, ordered[1:])
 
 
-def best_on_day(gym, date, concession=False, step=15):
+def best_on_day(gym, date, concession=False, step=15, discounts=frozenset()):
     """
     Scan a whole day and return the cheapest price achievable, the rate label,
     and the time window(s) when it applies. This answers "what's the cheapest I
@@ -367,8 +390,8 @@ def best_on_day(gym, date, concession=False, step=15):
     """
     base = dt.datetime.combine(date, dt.time(0, 0))
     samples = []
-    for m, end in _price_intervals(gym, base.date(), 0, 24 * 60, step):
-        price, label = applicable_price(gym, base + dt.timedelta(minutes=m), concession)
+    for m, end in _price_intervals(gym, base.date(), 0, 24 * 60, step, discounts):
+        price, label = applicable_price(gym, base + dt.timedelta(minutes=m), concession, discounts=discounts)
         if price is not None:
             samples.append((m, end, price, label))
     if not samples:

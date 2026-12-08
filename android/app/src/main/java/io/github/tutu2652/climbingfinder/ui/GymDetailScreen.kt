@@ -364,9 +364,10 @@ fun toast(ctx: Context, text: String) = Toast.makeText(ctx, text, Toast.LENGTH_S
 
 /** Whether the women+ / local prices here count for you, and where to change that; null if the gym has none. */
 private fun restrictedNote(gym: Gym, e: Eligibility): String? {
-    if (gym.restrictedSlots.isEmpty()) return null
-    val mine = gym.restrictedSlots.filter { e.allows(it) }.map { it.label }
-    if (mine.size == gym.restrictedSlots.size) return "You qualify for all of these, so they count in your price."
+    val slots = gym.restrictedSlots.filter { it.eligibleFor.isEmpty() }
+    if (slots.isEmpty()) return null
+    val mine = slots.filter { e.allows(it) }.map { it.label }
+    if (mine.size == slots.size) return "You qualify for all of these, so they count in your price."
     return (if (mine.isEmpty()) "" else "You qualify for " + mine.joinToString(", ") + ". ") +
         "Women+ and local-resident prices count in your price once your settings in More → Prices for you match."
 }

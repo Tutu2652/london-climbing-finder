@@ -1,7 +1,7 @@
 {
   "_meta": {
     "currency": "GBP",
-    "last_research_date": "2026-12-07",
+    "last_research_date": "2026-12-08",
     "android_app": {
       "version_code": 4,
       "version_name": "0.4",
@@ -29,9 +29,9 @@
   },
   "student_promotions": [
     {
-      "scope": "Climbing District (Tottenham Hale, Bermondsey)",
-      "offer": "Student Saver £5 day pass on Mondays and Fridays (student ID or UNiDAYS). Not at London Fields.",
-      "source": "https://climbingdistrict.uk/2025/12/the-best-student-climbing-offer-in-london/"
+      "scope": "Climbing District",
+      "offer": "£5 day passes on Mondays and Fridays at Bermondsey and Tottenham Hale, and Fridays at London Fields, for university students. Under-18s also qualify at Tottenham Hale. Pay at reception; shoe hire £4.",
+      "source": "https://climbingdistrict.uk/student-5-day-pass-deal/"
     },
     {
       "scope": "City Bouldering (Aldgate, White City, Stratford, Climbing Co Fulham)",
@@ -159,6 +159,41 @@
         "[Mixed Bouldering Social](https://www.castle-climbing.co.uk/events/bouldering-social-with-coach) — Mondays (1st Mon coach-led)",
         "[Women's Bouldering Social](https://www.castle-climbing.co.uk/events/womens-bouldering-social-with-coach) — 1st Tue of month (coach-led)",
         "[Original Girlz Social](https://www.castle-climbing.co.uk/events/original-girlz-social) (women) — 2nd Wed of month 19:00-21:00 (free)"
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_60_64",
+          "age_65_plus",
+          "blue_light_emergency",
+          "universal_credit",
+          "jsa",
+          "pip",
+          "working_tax_credit"
+        ],
+        "source": "https://www.castle-climbing.co.uk/prices"
+      },
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 5,
+          "label": "Step-free entry",
+          "eligible_for": [
+            "step_free"
+          ],
+          "source": "https://www.castle-climbing.co.uk/prices"
+        }
       ]
     },
     {
@@ -289,6 +324,26 @@
           "label": "Sister Sessions",
           "women_only": true,
           "source": "in-gym board, seen 2026-11-06"
+        },
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 9,
+          "label": "Under-18 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://climbingdistrict.uk/pricing/"
         }
       ],
       "colour_grades": [
@@ -374,7 +429,7 @@
           "label": "Student Saver (concession)"
         }
       ],
-      "student_note": "Concession £10.50 (one price, no off-peak rate); under-18 £8.50. Adult off-peak £8.50 on Mondays & Fridays (off-peak hours not stated on the Tottenham Hale page; Climbing District's FAQ says weekday off-peak runs until 4pm). Student Saver £5 day pass on Mondays & Fridays (student ID or UNiDAYS).",
+      "student_note": "Concession £10.50; under-18 £8.50. Adult off-peak £8.50 on Mondays and Fridays. University students and under-18s £5 all day Mondays and Fridays. Pay at reception; bring university ID with an expiry date or UNiDAYS if claiming student entry. Junior supervision rules apply.",
       "registration_fee": null,
       "verified": true,
       "last_checked": "2026-10-25",
@@ -466,6 +521,43 @@
           "colour": "Red",
           "grades": "V9+"
         }
+      ],
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Fri"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 5,
+          "label": "Under-18 £5 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://climbingdistrict.uk/student-5-day-pass-deal/"
+        },
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 8.5,
+          "label": "Under-18 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://climbingdistrict.uk/climbing-gym/tottenham-hale/"
+        }
       ]
     },
     {
@@ -503,8 +595,18 @@
         "concession_only": false
       },
       "offpeak_assumed": true,
-      "magic_slots": [],
-      "student_note": "Concession £12.50. The £5 student day pass is not offered at London Fields (Tottenham Hale and Bermondsey only).",
+      "magic_slots": [
+        {
+          "days": [
+            "Fri"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 5.0,
+          "label": "Student Saver (concession)"
+        }
+      ],
+      "student_note": "Concession £12.50. University students £5 all day Fridays with a valid university ID showing an expiry date or UNiDAYS. Pay at reception; shoe hire £4.",
       "registration_fee": null,
       "verified": true,
       "last_checked": "2026-10-25",
@@ -607,6 +709,28 @@
         {
           "colour": "Red",
           "grades": "V9+"
+        }
+      ],
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 9,
+          "label": "Under-18 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://climbingdistrict.uk/pricing/"
         }
       ]
     },
@@ -757,7 +881,18 @@
         }
       ],
       "ac": "partial",
-      "ac_note": "AC in annex only"
+      "ac_note": "AC in annex only",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "nhs",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://www.citybouldering.co.uk/pricing"
+      }
     },
     {
       "id": "cb_whitecity",
@@ -880,7 +1015,18 @@
         "[Student Social](https://www.citybouldering.co.uk/events/student-social) — Thu 18:00-21:00, £9.50 entry",
         "[Members Social](https://www.citybouldering.co.uk/events/members-social) — Fri, members only (free)",
         "[Drill It!](https://www.citybouldering.co.uk/events/drill-it) — Tue 19:00-20:00, coached drills, £14.95 (members free)"
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "nhs",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://www.citybouldering.co.uk/pricing"
+      }
     },
     {
       "id": "cb_stratford",
@@ -1028,7 +1174,18 @@
           "women_only": true,
           "source": "citybouldering.co.uk event page + user, 2026-11-26"
         }
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "nhs",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://www.citybouldering.co.uk/pricing"
+      }
     },
     {
       "id": "mileend",
@@ -1926,7 +2083,57 @@
       "events_url": "https://thereach.org.uk/events",
       "instagram": "thereachclimbingwall",
       "classes_url": "https://thereach.org.uk/courses",
-      "class_info": "[Taster session](https://thereach.org.uk/courses/taster-session) £20; [Beginners Course](https://thereach.org.uk/courses/reach-beginners-course) £70; [Skills courses](https://thereach.org.uk/courses/all) £25 each; [Learn to Lead](https://thereach.org.uk/courses/learn-lead-climb) £75; [1-to-1 coaching](https://thereach.org.uk/courses/development-coaching-1-1) £120."
+      "class_info": "[Taster session](https://thereach.org.uk/courses/taster-session) £20; [Beginners Course](https://thereach.org.uk/courses/reach-beginners-course) £70; [Skills courses](https://thereach.org.uk/courses/all) £25 each; [Learn to Lead](https://thereach.org.uk/courses/learn-lead-climb) £75; [1-to-1 coaching](https://thereach.org.uk/courses/development-coaching-1-1) £120.",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_65_plus",
+          "paraclimber",
+          "universal_credit",
+          "means_tested"
+        ],
+        "source": "https://thereach.org.uk/prices"
+      },
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 8,
+          "label": "Under-18 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://thereach.org.uk/prices"
+        },
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 14,
+          "label": "BMC member entry",
+          "eligible_for": [
+            "bmc_member"
+          ],
+          "source": "https://thereach.org.uk/prices"
+        }
+      ]
     },
     {
       "id": "rise",
@@ -2145,7 +2352,13 @@
         {
           "colour": "Purple"
         }
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "team_gb"
+        ],
+        "source": "https://www.climbinggymsen.co.uk/prices"
+      }
     },
     {
       "id": "westway",
@@ -2349,7 +2562,18 @@
           "women_only": true,
           "source": "citybouldering.co.uk event page + user, 2026-11-26"
         }
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "nhs",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://www.citybouldering.co.uk/pricing"
+      }
     },
     {
       "id": "substation_brixton",
@@ -2566,7 +2790,43 @@
           "19:00"
         ]
       },
-      "hours_assumed": false
+      "hours_assumed": false,
+      "concession_eligibility": {
+        "eligible_for": [
+          "blue_light",
+          "nhs",
+          "teacher",
+          "armed_forces",
+          "carer",
+          "blue_badge",
+          "pip",
+          "dla",
+          "attendance_allowance"
+        ],
+        "source": "https://gantryclimbing.com/"
+      },
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 9,
+          "label": "Under-18 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://gantryclimbing.com/"
+        }
+      ]
     },
     {
       "id": "blocfit",
@@ -2654,7 +2914,15 @@
       "instagram": "blocfit",
       "events_url": "https://www.blocfit.co.uk/events",
       "classes_url": "https://www.blocfit.co.uk/courses-and-coaching",
-      "class_info": "[Courses & coaching](https://www.blocfit.co.uk/courses-and-coaching) — see the website for current courses and prices."
+      "class_info": "[Courses & coaching](https://www.blocfit.co.uk/courses-and-coaching) — see the website for current courses and prices.",
+      "concession_eligibility": {
+        "eligible_for": [
+          "blue_light",
+          "teacher",
+          "emergency_services_fire"
+        ],
+        "source": "https://www.blocfit.co.uk/prices"
+      }
     },
     {
       "id": "muro",
@@ -2731,7 +2999,37 @@
       "instagram": "muro_peckham",
       "classes_url": "https://www.muroclimbing.com/page/classes-and-coaching",
       "class_info": "[Intro to Bouldering](https://www.muroclimbing.com/page/intro-to-bouldering) coached session for new adult climbers; [Bouldering Fundamentals](https://www.muroclimbing.com/page/bouldering-fundamentals) 3-week technique course; [new climber packages](https://www.muroclimbing.com/page/new-climber-packages) incl. 3 months' unlimited climbing with coaching (£150).",
-      "events_url": "https://www.muroclimbing.com/page/events"
+      "events_url": "https://www.muroclimbing.com/page/events",
+      "concession_eligibility": {
+        "eligible_for": [
+          "blue_light",
+          "teacher",
+          "universal_credit",
+          "jsa"
+        ],
+        "source": "https://www.muroclimbing.com/"
+      },
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 8.5,
+          "label": "Under-16 day pass (1:1 supervision)",
+          "eligible_for": [
+            "age_11_15"
+          ],
+          "source": "https://www.muroclimbing.com/"
+        }
+      ]
     },
     {
       "id": "rhino_bromley",
@@ -2818,7 +3116,21 @@
       "instagram": "rhinoboulder_bromley",
       "events_url": "https://rhinoboulder.co.uk/news/",
       "classes_url": "https://rhinoboulder.co.uk/classes-courses/",
-      "class_info": "[Adult Improvers](https://rhinoboulder.co.uk/classes-courses/) Mondays 7:30-9pm, max 6, £12.50 + entry; [first-time sessions](https://rhinoboulder.co.uk/classes-courses/); [kids climbing](https://rhinoboulder.co.uk/kids-climbing/); [yoga & Pilates](https://rhinoboulder.co.uk/yoga/); [Climb & Connect](https://rhinoboulder.co.uk/climb-connect/)."
+      "class_info": "[Adult Improvers](https://rhinoboulder.co.uk/classes-courses/) Mondays 7:30-9pm, max 6, £12.50 + entry; [first-time sessions](https://rhinoboulder.co.uk/classes-courses/); [kids climbing](https://rhinoboulder.co.uk/kids-climbing/); [yoga & Pilates](https://rhinoboulder.co.uk/yoga/); [Climb & Connect](https://rhinoboulder.co.uk/climb-connect/).",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_60_64",
+          "age_65_plus",
+          "blue_light",
+          "jsa",
+          "pip",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://rhinoboulder.co.uk/climbing-prices/"
+      }
     },
     {
       "id": "mount_palace",
@@ -2890,7 +3202,29 @@
       "hours_assumed": false,
       "instagram": "_mountpalace_",
       "classes_url": "https://www.mountpalace.org/climb",
-      "class_info": "[Adult roped climbing workshop](https://www.mountpalace.org/climb) 2 hours, £20, gear included; under-18 term courses £12.50 a lesson ([instructed sessions currently paused](https://www.mountpalace.org/climb))."
+      "class_info": "[Adult roped climbing workshop](https://www.mountpalace.org/climb) 2 hours, £20, gear included; under-18 term courses £12.50 a lesson ([instructed sessions currently paused](https://www.mountpalace.org/climb)).",
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 7.5,
+          "label": "Under-18 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://www.mountpalace.org/prices"
+        }
+      ]
     },
     {
       "id": "the_nest",
@@ -3073,7 +3407,18 @@
       "events_url": "https://spiderclimbing.com/yellow-spider/",
       "route_setting_url": "https://spiderclimbing.com/yellow-spider/route-setting/",
       "classes_url": "https://spiderclimbing.com/yellow-spider/",
-      "class_info": "[Bouldering induction](https://spiderclimbing.com/yellow-spider/); [adult coaching & learn to climb](https://spiderclimbing.com/yellow-spider/); private coaching; kids sessions, holiday climbing and termly clubs; adult socials."
+      "class_info": "[Bouldering induction](https://spiderclimbing.com/yellow-spider/); [adult coaching & learn to climb](https://spiderclimbing.com/yellow-spider/); private coaching; kids sessions, holiday climbing and termly clubs; adult socials.",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_65_plus",
+          "disabled",
+          "emergency_services",
+          "mountain_rescue",
+          "armed_forces",
+          "jsa"
+        ],
+        "source": "https://spiderclimbing.com/yellow-spider/prices-and-memberships/"
+      }
     },
     {
       "id": "lcc_vauxwall_west",
@@ -3209,7 +3554,20 @@
         "Women+ Social"
       ],
       "ac": "full",
-      "ac_note": "fully air conditioned"
+      "ac_note": "fully air conditioned",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_vauxwall_east",
@@ -3337,7 +3695,20 @@
         "Boulderama — coached bouldering (free)"
       ],
       "ac": "full",
-      "ac_note": "air-conditioned (~20°C regulated)"
+      "ac_note": "air-conditioned (~20°C regulated)",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_harrowall",
@@ -3471,7 +3842,20 @@
       "class_info": "[Bouldering Basics](https://londonclimbingcentres.co.uk/classes-courses/) £35 -> £17.50 with code NEW50 (1hr, incl. shoes + registration); [Foundation Course](https://londonclimbingcentres.co.uk/classes-courses/) £80 (3x1hr); [Route Setting Course](https://londonclimbingcentres.co.uk/route-setting-courses/) £150 (full day, 8am-5pm).",
       "socials": [
         "Women+ Social"
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_croywall",
@@ -3621,7 +4005,20 @@
       "class_info": "[Bouldering Basics](https://londonclimbingcentres.co.uk/classes-courses/) £35 -> £17.50 with code NEW50 (1hr, incl. shoes + registration); [Foundation Course](https://londonclimbingcentres.co.uk/classes-courses/) £80 (3x1hr); [Route Setting Course](https://londonclimbingcentres.co.uk/route-setting-courses/) £150 (full day, 8am-5pm).",
       "socials": [
         "Women+ Social"
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_ravenswall",
@@ -3750,7 +4147,20 @@
         "Improvers Social — Tue 19:00-20:30 (free)",
         "Women+ Social",
         "Board Social (coached)"
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_canarywall",
@@ -3878,7 +4288,20 @@
         "Boulderama — coached bouldering (free)",
         "Women+ Social",
         "Board Social (coached)"
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_bethwall",
@@ -4016,7 +4439,20 @@
         "Board Social (Women+)"
       ],
       "ac": "full",
-      "ac_note": "fully air conditioned"
+      "ac_note": "fully air conditioned",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_eustonwall",
@@ -4145,7 +4581,20 @@
         "Board Social (Women+)"
       ],
       "ac": "full",
-      "ac_note": "fully air conditioned"
+      "ac_note": "fully air conditioned",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     }
   ],
   "limited_promotions": [

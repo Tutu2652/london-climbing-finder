@@ -52,9 +52,20 @@ final class AppModel {
     private(set) var when: Date = .now
     private(set) var whenPinned = false
     var mode: CheapestMode = .day
-    var concession: Bool = UserDefaults.standard.bool(forKey: Keys.concession) {
-        didSet { UserDefaults.standard.set(concession, forKey: Keys.concession) }
+    var personalPricing = UserDefaults.standard.object(forKey: Keys.personalPricing) as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(personalPricing, forKey: Keys.personalPricing)
+            pricer.eligibility = Self.storedEligibility()
+        }
     }
+    var discounts = AppModel.storedDiscounts() {
+        didSet {
+            UserDefaults.standard.set(discounts.sorted(), forKey: Keys.discounts)
+            if !discounts.isEmpty && !personalPricing { personalPricing = true }
+            pricer.eligibility = Self.storedEligibility()
+        }
+    }
+    var concession: Bool { eligibility.discounts.contains(DiscountEligibility.student.rawValue) }
     var typeFilter = ""      // "" | "bouldering" | "ropes"
     var zoneFilter: Int?     // nil = any zone
     var acFilter = ""        // "" | "ac" | "full"
@@ -80,6 +91,7 @@ final class AppModel {
 
     private enum Keys {
         static let concession = "concession", notes = "gymNotes", ratings = "gymRatings"
+        static let discounts = "discounts", personalPricing = "personalPricing"
         static let origin = "origin", bankHolidays = "bankHolidays"
         static let favourites = "favourites", favouritesOnly = "favouritesOnly"
         static let colourScales = "colourScales"
@@ -106,10 +118,17 @@ final class AppModel {
     }
     var eligibility: Eligibility { pricer.eligibility }
 
+    private static func storedDiscounts() -> Set<String> {
+        let d = UserDefaults.standard
+        if let saved = d.stringArray(forKey: Keys.discounts) { return Set(saved) }
+        return d.bool(forKey: Keys.concession) ? [DiscountEligibility.student.rawValue] : []
+    }
+
     private static func storedEligibility() -> Eligibility {
         let d = UserDefaults.standard
+        guard d.object(forKey: Keys.personalPricing) as? Bool != false else { return Eligibility() }
         let g = Gender(rawValue: d.string(forKey: Keys.gender) ?? "") ?? .unset
-        return Eligibility(women: g.womenPlus, postcode: d.string(forKey: Keys.homePostcode) ?? "")
+        return Eligibility(women: g.womenPlus, postcode: d.string(forKey: Keys.homePostcode) ?? "", discounts: storedDiscounts())
     }
 
     /// Colour grades you've set up yourself, by gym id. They replace the gym's chart from
@@ -207,7 +226,7 @@ final class AppModel {
     func localMoment(_ g: Gym) -> Moment { g.isAddedByYou ? addedGym(g.id)?.localMoment(when) ?? moment : moment }
     var dayMoment: Moment { moment.at(0) }
     var isBankHoliday: Bool { pricer.isBankHoliday(moment) }
-    var climberLabel: String { concession ? "Student / concession" : "Adult" }
+    var climberLabel: String { personalPricing ? "Personalised" : "Adult" }
 
     var filtersActive: Bool { !typeFilter.isEmpty || zoneFilter != nil || !acFilter.isEmpty || favouritesOnly }
     var zones: [Int] { Array(Set(data.gyms.filter { !$0.isAddedByYou }.map(\.zone))).sorted() }   // added gyms have no zone

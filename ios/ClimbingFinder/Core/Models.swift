@@ -43,6 +43,7 @@ struct Gym: Decodable, Identifiable, Hashable {
     let website: String?
     let pricesURL: String?
     let payg: Payg
+    let concessionEligibility: ConcessionEligibility?
     let offpeakWindows: [OffpeakWindow]
     let offpeakAssumed: Bool
     let magicSlots: [MagicSlot]
@@ -91,6 +92,7 @@ struct Gym: Decodable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey {
         case id, name, brand, type, area, borough, zone, postcode, lat, lng, website, payg
         case pricesURL = "prices_url", offpeakWindow = "offpeak_window", offpeakAssumed = "offpeak_assumed"
+        case concessionEligibility = "concession_eligibility"
         case magicSlots = "magic_slots", studentNote = "student_note", registrationFee = "registration_fee"
         case verified, lastChecked = "last_checked", facilities, membership, address, passes, hours
         case hoursAssumed = "hours_assumed", instagram, eventsURL = "events_url", classesURL = "classes_url"
@@ -119,6 +121,7 @@ struct Gym: Decodable, Identifiable, Hashable {
         website = try c.decodeIfPresent(String.self, forKey: .website)
         pricesURL = try c.decodeIfPresent(String.self, forKey: .pricesURL)
         payg = try c.decode(Payg.self, forKey: .payg)
+        concessionEligibility = try? c.decodeIfPresent(ConcessionEligibility.self, forKey: .concessionEligibility)
         // offpeak_window may be a single object, a list of objects, or null.
         if let list = try? c.decodeIfPresent([OffpeakWindow].self, forKey: .offpeakWindow) {
             offpeakWindows = list
@@ -178,6 +181,13 @@ struct Gym: Decodable, Identifiable, Hashable {
     func hash(into h: inout Hasher) { h.combine(id) }
 }
 
+struct ConcessionEligibility: Decodable {
+    let eligibleFor: Set<String>
+    let source: URL?
+
+    enum CodingKeys: String, CodingKey { case eligibleFor = "eligible_for", source }
+}
+
 struct Payg: Decodable {
     let adultPeak: Double?
     let adultOffpeak: Double?
@@ -221,9 +231,10 @@ struct MagicSlot: Decodable {
     let womenOnly: Bool
     /// Only for people living in these postcode districts, e.g. ["SE16"] (restricted slots only).
     let postcodes: [String]
+    let eligibleFor: Set<String>
     enum CodingKeys: String, CodingKey {
         case days, start, end, price, label, months, prebook, exceptBankHolidays = "except_bank_holidays"
-        case womenOnly = "women_only", postcodes
+        case womenOnly = "women_only", postcodes, eligibleFor = "eligible_for"
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -237,13 +248,17 @@ struct MagicSlot: Decodable {
         exceptBankHolidays = try c.decodeIfPresent(Bool.self, forKey: .exceptBankHolidays) ?? false
         womenOnly = try c.decodeIfPresent(Bool.self, forKey: .womenOnly) ?? false
         postcodes = (try c.decodeIfPresent([String].self, forKey: .postcodes) ?? []).map { $0.uppercased() }
+        eligibleFor = try c.decodeIfPresent(Set<String>.self, forKey: .eligibleFor) ?? []
     }
-    var isRestricted: Bool { womenOnly || !postcodes.isEmpty }
+    var isRestricted: Bool { womenOnly || !postcodes.isEmpty || !eligibleFor.isEmpty }
     /// Who can get it, e.g. "women+" or "SE16 residents"; empty for everyone.
     var condition: String {
         var parts: [String] = []
         if womenOnly { parts.append("women+") }
         if !postcodes.isEmpty { parts.append(postcodes.joined(separator: "/") + " residents") }
+        if !eligibleFor.isEmpty {
+            parts.append(DiscountEligibility.allCases.filter { eligibleFor.contains($0.rawValue) }.map(\.title).joined(separator: " or "))
+        }
         return parts.joined(separator: ", ")
     }
     var isConcession: Bool { label.range(of: "concession", options: .caseInsensitive) != nil }

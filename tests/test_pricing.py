@@ -37,6 +37,16 @@ TEST_DATES = [
     "2026-12-24",  # Thu, Mile End shut (date_hours)
     "2026-12-31",  # Thu, Mile End 10:00-18:00 (date_hours)
 ]
+DISCOUNT_PROFILES = [
+    ["blue_light"],
+    ["blue_light", "emergency_services_fire"],
+    ["nhs", "teacher", "carer"],
+    ["student", "nhs"],
+    ["age_11_15", "blue_light"],
+    ["age_65_plus", "universal_credit"],
+    ["bmc_member"],
+    ["disabled", "step_free", "paraclimber"],
+]
 
 
 def load_cli():
@@ -66,6 +76,23 @@ class GoldenTests(unittest.TestCase):
     def test_castle_concession_offpeak(self):
         price, label = self.price("castle", "2026-07-08", "10:00", conc=True)
         self.assertEqual((price, label), (10.5, "off-peak"))
+
+    def test_personal_discounts_use_verified_rules(self):
+        def price(gym_id, date, time, *discounts):
+            return LCP.applicable_price(GYM[gym_id], dt.datetime.fromisoformat(date + " " + time),
+                                        discounts=set(discounts))
+
+        friday = "2026-12-11"
+        self.assertEqual(price("rhino_bromley", friday, "12:00", "blue_light"), (12.5, "concession peak"))
+        self.assertEqual(price("rhino_bromley", friday, "12:00", "blue_light", "student")[0], 9.5)
+        self.assertEqual(price("castle", friday, "12:00", "blue_light"), (18, "peak"))
+        self.assertEqual(price("castle", friday, "12:00", "blue_light", "emergency_services_fire"),
+                         (10.5, "concession off-peak"))
+        self.assertEqual(price("the_reach", friday, "12:00", "bmc_member"), (12, "off-peak"))
+        self.assertEqual(price("the_reach", friday, "19:00", "bmc_member"), (14, "BMC member entry"))
+        self.assertEqual(price("stronghold", friday, "12:00", "age_16_17")[0], 5)
+        self.assertEqual(price("climbingdistrict_londonfields", friday, "12:00", "student")[0], 5)
+        self.assertEqual(price("climbingdistrict_londonfields", friday, "12:00", "age_16_17")[0], 9)
 
     def test_mileend_super_offpeak_weekday_morning(self):
         price, _ = self.price("mileend", "2026-07-08", "07:30")
@@ -209,12 +236,14 @@ BANK_HOLIDAYS = new Set(%s);
 const out = [];
 for (const iso of %s) {
   const [y,mo,d] = iso.split("-").map(Number);
-  for (const conc of [false, true]) {
+  for (const profile of [false, true, ...%s]) {
+    const conc = profile === true;
+    const discounts = new Set(Array.isArray(profile) ? profile : []);
     for (const g of DATA.gyms) {
-      const b = bestOnDay(g, new Date(y, mo-1, d), conc);
-      const at10 = applicable(g, new Date(y, mo-1, d, 10, 0), conc);
-      const at19 = applicable(g, new Date(y, mo-1, d, 19, 0), conc);
-      out.push([iso, conc, g.id,
+      const b = bestOnDay(g, new Date(y, mo-1, d), conc, 15, discounts);
+      const at10 = applicable(g, new Date(y, mo-1, d, 10, 0), conc, discounts);
+      const at19 = applicable(g, new Date(y, mo-1, d, 19, 0), conc, discounts);
+      out.push([iso, profile, g.id,
         b ? [b.price, b.label, b.when] : null,
         [at10.price, at10.label === "no data" ? null : at10.label],
         [at19.price, at19.label === "no data" ? null : at19.label]]);
@@ -223,7 +252,7 @@ for (const iso of %s) {
 }
 console.log(JSON.stringify(out));
 """ % (json.dumps(DATA), wd, logic,
-            json.dumps(sorted(BANK_HOLIDAYS)), json.dumps(TEST_DATES))
+            json.dumps(sorted(BANK_HOLIDAYS)), json.dumps(TEST_DATES), json.dumps(DISCOUNT_PROFILES))
         res = subprocess.run(["node", "-"], input=harness, capture_output=True,
                              text=True, timeout=120)
         if res.returncode != 0:
@@ -231,40 +260,26 @@ console.log(JSON.stringify(out));
         cls.js = json.loads(res.stdout)
 
     def test_parity(self):
-        mismatches = []
-        for iso, conc, gym_id, js_best, js_10, js_19 in self.js:
-            date = dt.date.fromisoformat(iso)
-            g = GYM[gym_id]
-            b = LCP.best_on_day(g, date, conc)
-            py_best = [b["price"], b["label"], b["when"]] if b else None
-            py_10 = list(LCP.applicable_price(
-                g, dt.datetime.combine(date, dt.time(10, 0)), conc))
-            py_19 = list(LCP.applicable_price(
-                g, dt.datetime.combine(date, dt.time(19, 0)), conc))
-            for name, js_v, py_v in (("bestOnDay", js_best, py_best),
-                                     ("10:00", js_10, py_10),
-                                     ("19:00", js_19, py_19)):
-                if js_v != py_v:
-                    mismatches.append("%s %s conc=%s %s: js=%r py=%r"
-                                      % (iso, gym_id, conc, name, js_v, py_v))
-        self.assertEqual(mismatches, [],
-                         "JS/Python pricing diverged:\n" + "\n".join(mismatches[:40]))
+        self.assertEqual(python_mismatches(self.js, "js"), [], "JS/Python pricing diverged")
 
 
 SWIFT_HARNESS = r"""
 import Foundation
 let a = CommandLine.arguments
 let data = try JSONDecoder().decode(ClimbingData.self, from: Data(contentsOf: URL(fileURLWithPath: a[1])))
-let pricer = Pricer(bankHolidays: Set(try JSONDecoder().decode([String].self, from: Data(a[2].utf8))))
+let holidays = Set(try JSONDecoder().decode([String].self, from: Data(a[2].utf8)))
+let profiles: [Any] = [false, true] + (try JSONDecoder().decode([[String]].self, from: Data(a[4].utf8))).map { $0 as Any }
 var out: [[Any]] = []
 func pair(_ r: PriceResult) -> [Any] { [r.price as Any? ?? NSNull(), r.label == "no data" ? NSNull() : r.label] }
 for iso in try JSONDecoder().decode([String].self, from: Data(a[3].utf8)) {
   let p = iso.split(separator: "-").map { Int($0)! }
   let day = Moment(year: p[0], month: p[1], day: p[2])
-  for conc in [false, true] {
+  for profile in profiles {
+    let conc = profile as? Bool ?? false
+    let pricer = Pricer(bankHolidays: holidays, eligibility: Eligibility(discounts: Set(profile as? [String] ?? [])))
     for g in data.gyms {
       let b = pricer.bestOnDay(g, day, conc: conc)
-      out.append([iso, conc, g.id, b.map { [$0.price, $0.label, $0.when] as [Any] } ?? NSNull(),
+      out.append([iso, profile, g.id, b.map { [$0.price, $0.label, $0.when] as [Any] } ?? NSNull(),
                   pair(pricer.applicable(g, day.at(600), conc: conc)),
                   pair(pricer.applicable(g, day.at(1140), conc: conc))])
     }
@@ -294,7 +309,7 @@ class SwiftPythonParity(unittest.TestCase):
                 self.fail("swift harness failed to build:\n" + build.stderr[:2000])
             res = subprocess.run(
                 [exe, os.path.join(ROOT, "gyms.json"),
-                 json.dumps(sorted(BANK_HOLIDAYS)), json.dumps(TEST_DATES)],
+                 json.dumps(sorted(BANK_HOLIDAYS)), json.dumps(TEST_DATES), json.dumps(DISCOUNT_PROFILES)],
                 capture_output=True, text=True, timeout=120, check=True)
         self.assertEqual(python_mismatches(json.loads(res.stdout), "swift"), [],
                          "Swift/Python pricing diverged")
@@ -345,24 +360,26 @@ class SwiftEligibility(unittest.TestCase):
 
 
 def python_mismatches(rows, name):
-    """Rows of [iso, conc, gym id, best, at 10:00, at 19:00] from another
+    """Rows of [iso, profile, gym id, best, at 10:00, at 19:00] from another
     implementation, compared with the Python CLI. Returns the differences."""
     mismatches = []
-    for iso, conc, gym_id, other_best, other_10, other_19 in rows:
+    for iso, profile, gym_id, other_best, other_10, other_19 in rows:
+        conc = profile is True
+        discounts = set(profile) if isinstance(profile, list) else set()
         date = dt.date.fromisoformat(iso)
         g = GYM[gym_id]
-        b = LCP.best_on_day(g, date, conc)
+        b = LCP.best_on_day(g, date, conc, discounts=discounts)
         py_best = [b["price"], b["label"], b["when"]] if b else None
         py_10 = list(LCP.applicable_price(
-            g, dt.datetime.combine(date, dt.time(10, 0)), conc))
+            g, dt.datetime.combine(date, dt.time(10, 0)), conc, discounts=discounts))
         py_19 = list(LCP.applicable_price(
-            g, dt.datetime.combine(date, dt.time(19, 0)), conc))
+            g, dt.datetime.combine(date, dt.time(19, 0)), conc, discounts=discounts))
         for what, other_v, py_v in (("bestOnDay", other_best, py_best),
                                     ("10:00", other_10, py_10),
                                     ("19:00", other_19, py_19)):
             if other_v != py_v:
-                mismatches.append("%s %s conc=%s %s: %s=%r py=%r"
-                                  % (iso, gym_id, conc, what, name, other_v, py_v))
+                mismatches.append("%s %s profile=%s %s: %s=%r py=%r"
+                                  % (iso, gym_id, profile, what, name, other_v, py_v))
     return mismatches[:40]
 
 
@@ -393,7 +410,7 @@ class KotlinPythonParity(unittest.TestCase):
             with open(spec, "w", encoding="utf-8") as fh:
                 json.dump({"gyms": os.path.join(ROOT, "gyms.json"),
                            "bank_holidays": sorted(BANK_HOLIDAYS),
-                           "dates": TEST_DATES, "out": out}, fh)
+                           "dates": TEST_DATES, "discount_profiles": DISCOUNT_PROFILES, "out": out}, fh)
             res = subprocess.run(
                 [gradlew, "-q", "-p", android, ":core:parityDump", "--args=" + spec],
                 capture_output=True, text=True, timeout=1800)
@@ -401,7 +418,7 @@ class KotlinPythonParity(unittest.TestCase):
                 self.fail("kotlin harness failed:\n" + (res.stdout + res.stderr)[-3000:])
             with open(out, encoding="utf-8") as fh:
                 rows = json.load(fh)
-        self.assertEqual(len(rows), len(TEST_DATES) * 2 * len(DATA["gyms"]))
+        self.assertEqual(len(rows), len(TEST_DATES) * (2 + len(DISCOUNT_PROFILES)) * len(DATA["gyms"]))
         self.assertEqual(python_mismatches(rows, "kotlin"), [],
                          "Kotlin/Python pricing diverged")
 
@@ -431,8 +448,8 @@ class DataValidation(unittest.TestCase):
         for g in DATA["gyms"]:
             for s in g.get("restricted_slots", []):
                 where = "%s restricted slot %r" % (g["id"], s.get("label"))
-                self.assertTrue(s.get("women_only") is True or s.get("postcodes"),
-                                where + ": set women_only or postcodes")
+                self.assertTrue(s.get("women_only") is True or s.get("postcodes") or s.get("eligible_for"),
+                                where + ": set women_only, postcodes or eligible_for")
                 for pc in s.get("postcodes", []):
                     self.assertRegex(pc, r"^[A-Z]{1,2}[0-9][0-9A-Z]?$",
                                      where + ": postcodes are districts like SE16")
@@ -441,6 +458,22 @@ class DataValidation(unittest.TestCase):
                 self.assertLessEqual(set(s["days"]), set(LCP.WEEKDAYS), where + ": bad day")
                 for t in (s["start"], s["end"]):
                     self.assertRegex(t, r"^\d\d:\d\d$", where)
+
+    def test_discount_eligibility_shape(self):
+        for gym in DATA["gyms"]:
+            eligibility = gym.get("concession_eligibility")
+            if eligibility is not None:
+                self.assertTrue(eligibility["eligible_for"], gym["id"])
+                self.assertTrue(eligibility["source"].startswith("https://"), gym["id"])
+            entries = ([eligibility] if eligibility else []) + gym.get("restricted_slots", [])
+            for entry in entries:
+                if "eligible_for" in entry:
+                    categories = entry["eligible_for"]
+                    # Older phone apps only recognise the women+ and postcode restrictions.
+                    self.assertFalse(entry.get("women_only") or entry.get("postcodes"), gym["id"])
+                    self.assertEqual(len(categories), len(set(categories)), gym["id"])
+                    for category in categories:
+                        self.assertRegex(category, r"^[a-z][a-z0-9_]+$")
 
     def test_date_hours_shape(self):
         for g in DATA["gyms"]:

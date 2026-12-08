@@ -11,7 +11,7 @@ struct GymDetailView: View {
         let mine = gym.restrictedSlots.filter(model.eligibility.allows).map(\.label)
         if mine.count == gym.restrictedSlots.count { return "You qualify for all of these, so they count in your price." }
         return (mine.isEmpty ? "" : "You qualify for " + mine.joined(separator: ", ") + ". ")
-            + "Women+ and local-resident prices count in your price once your settings in More → Prices for you match."
+            + "Restricted prices count when the eligibility in More → Prices for you matches."
     }
 
     var body: some View {
@@ -70,7 +70,7 @@ struct GymDetailView: View {
                               detail: model.pricer.windowForTime(gym, model.moment, conc: conc))
                 }
             } header: {
-                Text(conc ? "Your price · student / concession" : "Your price · adult")
+                Text("Your price · " + model.climberLabel)
             }
 
             if !(gym.temporaryHours ?? gym.hours).isEmpty {
@@ -88,6 +88,9 @@ struct GymDetailView: View {
                 PriceRow(name: "Adult off-peak", value: gym.payg.adultOffpeak)
                 PriceRow(name: "Concession peak", value: gym.payg.concessionPeak)
                 PriceRow(name: "Concession off-peak", value: gym.payg.concessionOffpeak)
+                if let source = gym.concessionEligibility?.source {
+                    Link("Check concession eligibility", destination: source)
+                }
                 if let fee = gym.registrationFee { PriceRow(name: "Registration fee (first visit)", value: fee) }
             }
 

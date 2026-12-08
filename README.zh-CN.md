@@ -176,11 +176,13 @@ python3 tools/weekly_offer_check.py                 # 检查，然后用 --draft
 
 ### 只有部分人能用的价格，以及一次性活动
 
-- **`restricted_slots`** 放需要网站无法核实的条件才能用的便宜时段，比如 women+ 活动
-  （`"women_only": true`）或本地居民日（`"postcodes": ["SE16"]`，按邮编区）。格式和
-  `magic_slots` 一样，另加 `source`。网站和命令行会在岩馆信息里列出它们，但不计入价格。
-  手机 App 只在 More → Prices for you 的设置符合时才计入价格。它们不放进 `magic_slots`，
-  这样旧版 App 不会把它们当成人人可用的价格。
+- **`concession_eligibility`** 记录可以购买岩馆标准优惠日票的人群。用 `eligible_for`
+  列出资格代码，并在 `source` 中提供官方链接。iPhone App 会综合 **More → Prices for you**
+  中选中的资格。学生专属优惠仍要求选中 Student。
+- **`restricted_slots`** 存放 women+ 活动（`"women_only": true`）、本地居民
+  （`"postcodes": ["SE16"]`，按邮编区）或其他资格（`"eligible_for": ["bmc_member"]`）
+  的专属价格。每个时段都要填写 `source`。公开比价会跳过这些价格。为兼容旧版手机 App，
+  使用资格代码的时段要与 women+ 和邮编时段分开填写。
 - **`events`** 放岩馆的一次性活动：`date`（`YYYY-MM-DD`），可选的 `end_date`、`start`、
   `end`、`details`、`url` 和 `price`，以及必填的 `title` 和 `source`。活动结束后第二天
   所有版本都会自动隐藏它，所以过期的活动可以留在文件里。

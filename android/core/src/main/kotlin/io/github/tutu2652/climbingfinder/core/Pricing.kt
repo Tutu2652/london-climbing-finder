@@ -68,7 +68,13 @@ private val offPeakLabel = Regex("off[- ]?peak", RegexOption.IGNORE_CASE)
  * you and kept on the phone. Nobody qualifies by default, which matches the website and the
  * command line (they never price restricted slots).
  */
-data class Eligibility(val women: Boolean = false, val postcode: String = "") {
+data class Eligibility(val women: Boolean = false, val postcode: String = "", val discounts: Set<String> = emptySet()) {
+    val concessionCategories: Set<String> = buildSet {
+        addAll(discounts)
+        if ("emergency_services_fire" in discounts) add("emergency_services")
+        if ("emergency_services" in this && "blue_light" in discounts) add("blue_light_emergency")
+    }
+
     /** The postcode district ("SE16" from "se16 4dg" or "SE16"), or null if too short. */
     val district: String? get() {
         val c = postcode.uppercase().filter { it.isLetterOrDigit() }
@@ -78,6 +84,7 @@ data class Eligibility(val women: Boolean = false, val postcode: String = "") {
 
     fun allows(s: MagicSlot): Boolean {
         if (s.womenOnly && !women) return false
+        if (s.eligibleFor.isNotEmpty() && s.eligibleFor.none { it in discounts }) return false
         if (s.postcodes.isNotEmpty()) {
             val d = district ?: return false
             if (d !in s.postcodes) return false
@@ -164,28 +171,36 @@ data class Pricer(val bankHolidays: Set<String> = emptySet(), val eligibility: E
             if (s.months != null && `when`.month !in s.months) continue
             if (s.exceptBankHolidays && bh) continue
             val lbl = s.label
-            if (lbl.lowercase().contains("concession") && !conc) continue
+            if (s.isConcession && !conc && "student" !in eligibility.discounts) continue
             if (boardOnly.containsMatchIn(lbl)) continue   // board-only isn't standard entry
-            val full = if (offPeakLabel.containsMatchIn(lbl)) lbl + (if (s.prebook) " (pre-book)" else "")
+            val full = if (s.eligibleFor.isNotEmpty() || offPeakLabel.containsMatchIn(lbl)) lbl + (if (s.prebook) " (pre-book)" else "")
             else "super off-peak (" + lbl + (if (s.prebook) ", pre-book" else "") + ")"
             if (bestMagic == null || s.price < bestMagic.first) bestMagic = s.price to full
         }
-        if (bestMagic != null) return PriceResult(bestMagic.first, bestMagic.second, PriceKind.MAGIC)
+        if (eligibility.discounts.isEmpty() && bestMagic != null) {
+            return PriceResult(bestMagic.first, bestMagic.second, PriceKind.MAGIC)
+        }
         val wins = gym.offpeakWindows
         val isOff = wins.any { inWindow(day, mins, it.days, it.start, it.end) && !(it.exceptBankHolidays && bh) }
         val concOnly = wins.any { it.concessionOnly }
-        val off: Double?
-        val peak: Double?
-        if (conc) {
-            off = p.concessionOffpeak; peak = p.concessionPeak
-        } else {
-            off = if (concOnly) null else p.adultOffpeak; peak = p.adultPeak
+        fun basePrice(peak: Double?, off: Double?, label: String): PriceResult {
+            if (isOff && off != null) return PriceResult(off, label + "off-peak", PriceKind.OFF)
+            if (peak != null) return PriceResult(peak, label + "peak", PriceKind.PEAK)
+            if (off != null && wins.isEmpty()) return PriceResult(off, label + "off-peak", PriceKind.OFF)
+            return PriceResult(null, "no data", PriceKind.NONE)
         }
-        if (isOff && off != null) return PriceResult(off, "off-peak", PriceKind.OFF)
-        if (peak != null) return PriceResult(peak, "peak", PriceKind.PEAK)
-        if (off != null && wins.isEmpty()) return PriceResult(off, "off-peak", PriceKind.OFF)
-        return PriceResult(null, "no data", PriceKind.NONE)
+        val adult = basePrice(p.adultPeak, if (concOnly) null else p.adultOffpeak, "")
+        val concession = if (hasConcession(gym, conc)) basePrice(
+            p.concessionPeak, p.concessionOffpeak, if (eligibility.discounts.isEmpty()) "" else "concession ",
+        ) else adult
+        if (eligibility.discounts.isEmpty()) return concession
+        val standard = if ((concession.price ?: Double.POSITIVE_INFINITY) < (adult.price ?: Double.POSITIVE_INFINITY)) concession else adult
+        return if (bestMagic != null && bestMagic.first <= (standard.price ?: Double.POSITIVE_INFINITY))
+            PriceResult(bestMagic.first, bestMagic.second, PriceKind.MAGIC) else standard
     }
+
+    private fun hasConcession(gym: Gym, conc: Boolean): Boolean =
+        conc || "student" in eligibility.discounts || gym.concessionEligibility.any { it in eligibility.concessionCategories }
 
     /** Cheapest price achievable any time on the day, and the window(s) it applies. */
     fun bestOnDay(gym: Gym, date: Moment, conc: Boolean, step: Int = 15): DayBest? {
@@ -222,15 +237,16 @@ data class Pricer(val bankHolidays: Set<String> = emptySet(), val eligibility: E
             if (!fits(s.start, s.end)) continue
             if (s.months != null && `when`.month !in s.months) continue
             if (s.exceptBankHolidays && bh) continue
-            if (s.isConcession && !conc) continue
+            if (s.isConcession && !conc && "student" !in eligibility.discounts) continue
             val w = if (s.isAllDay) "any time" else (s.start + "-" + s.end) + (if (s.prebook) " (pre-book)" else "")
             opts.add(DealOption(s.price, s.label.replaceFirst(" (concession)", ""), w))
         }
         val wins = gym.offpeakWindows
         val w = wins.firstOrNull { day in it.days && !(it.exceptBankHolidays && bh) }
         val concOnly = wins.any { it.concessionOnly }
-        var off = if (conc) (p.concessionOffpeak ?: p.adultOffpeak) else p.adultOffpeak
-        if (!conc && concOnly) off = null
+        val adultOff = if (concOnly) null else p.adultOffpeak
+        val off = if (eligibility.discounts.isEmpty() && conc) p.concessionOffpeak ?: p.adultOffpeak
+            else listOfNotNull(adultOff, p.concessionOffpeak.takeIf { hasConcession(gym, conc) }).minOrNull()
         if (w != null && off != null && fits(w.start, w.end)) opts.add(DealOption(off, "off-peak", w.start + "-" + w.end))
         return opts.sortedBy { it.price }   // stable, like the Swift and JS
     }
@@ -380,8 +396,7 @@ data class DealLine(
 )
 
 /**
- * Off-peak plus every special cheap slot, one line each, cheapest first. Restricted slots are
- * always listed, with who can get them, so you can see them before you qualify.
+ * Off-peak and deals on the Android gym page, including women+ and local-resident slots.
  */
 fun Gym.dealLines(conc: Boolean): List<DealLine> {
     val items = mutableListOf<DealLine>()
@@ -406,7 +421,7 @@ fun Gym.dealLines(conc: Boolean): List<DealLine> {
     data class Group(val price: Double, val label: String, val prebook: Boolean, val conc: Boolean,
                      val condition: String, val whens: MutableList<String>)
     val groups = mutableListOf<Group>()
-    for (s in magicSlots + restrictedSlots) {
+    for (s in magicSlots + restrictedSlots.filter { it.eligibleFor.isEmpty() }) {
         var w = formatDays(s.days) + if (s.isAllDay) " all day" else " " + s.start + "-" + s.end
         if (s.exceptBankHolidays) w += " (not bank hols)"
         val label = s.label.replaceFirst(" (concession)", "")

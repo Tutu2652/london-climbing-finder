@@ -9,10 +9,7 @@ struct FilterMenu: View {
         @Bindable var model = model
         Menu {
             Toggle(isOn: $model.favouritesOnly) { Label("Favourites only", systemImage: "heart") }
-            Picker("Climber", selection: $model.concession) {
-                Text("Adult").tag(false)
-                Text("Student / concession").tag(true)
-            }
+            ClimberPicker()
             Picker("Type", selection: $model.typeFilter) {
                 Text("Any type").tag("")
                 Text("Bouldering").tag("bouldering")
@@ -37,18 +34,17 @@ struct FilterMenu: View {
     }
 }
 
-/// Adult vs student/concession prices. Shown wherever prices are, so it's never a surprise.
+/// Compare standard adult prices with the saved eligibility profile.
 @MainActor
 struct ClimberPicker: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         @Bindable var model = model
-        Picker("Climber", selection: $model.concession) {
-            Text("Adult").tag(false)
-            Text("Student / conc.").tag(true)
+        Picker("Pricing", selection: $model.personalPricing) {
+            Text("Standard adult").tag(false)
+            Text("Prices for you").tag(true)
         }
-        .pickerStyle(.segmented)
     }
 }
 

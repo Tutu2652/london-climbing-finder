@@ -35,7 +35,7 @@ struct CheapestView: View {
     }
 
     private var footer: String {
-        let who = model.concession ? "Student / concession" : "Adult"
+        let who = model.climberLabel
         let day = model.when.formatted(date: .abbreviated, time: .omitted)
         let lead = model.mode == .day
             ? "\(who) prices: the cheapest you can get on \(day). The time shown is when that price applies; \"also\" lines are other cheap options that day."

@@ -133,7 +133,7 @@
 const DATA = {
   "_meta": {
     "currency": "GBP",
-    "last_research_date": "2026-12-07",
+    "last_research_date": "2026-12-08",
     "android_app": {
       "version_code": 4,
       "version_name": "0.4",
@@ -161,9 +161,9 @@ const DATA = {
   },
   "student_promotions": [
     {
-      "scope": "Climbing District (Tottenham Hale, Bermondsey)",
-      "offer": "Student Saver £5 day pass on Mondays and Fridays (student ID or UNiDAYS). Not at London Fields.",
-      "source": "https://climbingdistrict.uk/2025/12/the-best-student-climbing-offer-in-london/"
+      "scope": "Climbing District",
+      "offer": "£5 day passes on Mondays and Fridays at Bermondsey and Tottenham Hale, and Fridays at London Fields, for university students. Under-18s also qualify at Tottenham Hale. Pay at reception; shoe hire £4.",
+      "source": "https://climbingdistrict.uk/student-5-day-pass-deal/"
     },
     {
       "scope": "City Bouldering (Aldgate, White City, Stratford, Climbing Co Fulham)",
@@ -291,6 +291,41 @@ const DATA = {
         "[Mixed Bouldering Social](https://www.castle-climbing.co.uk/events/bouldering-social-with-coach) — Mondays (1st Mon coach-led)",
         "[Women's Bouldering Social](https://www.castle-climbing.co.uk/events/womens-bouldering-social-with-coach) — 1st Tue of month (coach-led)",
         "[Original Girlz Social](https://www.castle-climbing.co.uk/events/original-girlz-social) (women) — 2nd Wed of month 19:00-21:00 (free)"
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_60_64",
+          "age_65_plus",
+          "blue_light_emergency",
+          "universal_credit",
+          "jsa",
+          "pip",
+          "working_tax_credit"
+        ],
+        "source": "https://www.castle-climbing.co.uk/prices"
+      },
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 5,
+          "label": "Step-free entry",
+          "eligible_for": [
+            "step_free"
+          ],
+          "source": "https://www.castle-climbing.co.uk/prices"
+        }
       ]
     },
     {
@@ -421,6 +456,26 @@ const DATA = {
           "label": "Sister Sessions",
           "women_only": true,
           "source": "in-gym board, seen 2026-11-06"
+        },
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 9,
+          "label": "Under-18 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://climbingdistrict.uk/pricing/"
         }
       ],
       "colour_grades": [
@@ -506,7 +561,7 @@ const DATA = {
           "label": "Student Saver (concession)"
         }
       ],
-      "student_note": "Concession £10.50 (one price, no off-peak rate); under-18 £8.50. Adult off-peak £8.50 on Mondays & Fridays (off-peak hours not stated on the Tottenham Hale page; Climbing District's FAQ says weekday off-peak runs until 4pm). Student Saver £5 day pass on Mondays & Fridays (student ID or UNiDAYS).",
+      "student_note": "Concession £10.50; under-18 £8.50. Adult off-peak £8.50 on Mondays and Fridays. University students and under-18s £5 all day Mondays and Fridays. Pay at reception; bring university ID with an expiry date or UNiDAYS if claiming student entry. Junior supervision rules apply.",
       "registration_fee": null,
       "verified": true,
       "last_checked": "2026-10-25",
@@ -598,6 +653,43 @@ const DATA = {
           "colour": "Red",
           "grades": "V9+"
         }
+      ],
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Fri"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 5,
+          "label": "Under-18 £5 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://climbingdistrict.uk/student-5-day-pass-deal/"
+        },
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 8.5,
+          "label": "Under-18 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://climbingdistrict.uk/climbing-gym/tottenham-hale/"
+        }
       ]
     },
     {
@@ -635,8 +727,18 @@ const DATA = {
         "concession_only": false
       },
       "offpeak_assumed": true,
-      "magic_slots": [],
-      "student_note": "Concession £12.50. The £5 student day pass is not offered at London Fields (Tottenham Hale and Bermondsey only).",
+      "magic_slots": [
+        {
+          "days": [
+            "Fri"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 5.0,
+          "label": "Student Saver (concession)"
+        }
+      ],
+      "student_note": "Concession £12.50. University students £5 all day Fridays with a valid university ID showing an expiry date or UNiDAYS. Pay at reception; shoe hire £4.",
       "registration_fee": null,
       "verified": true,
       "last_checked": "2026-10-25",
@@ -739,6 +841,28 @@ const DATA = {
         {
           "colour": "Red",
           "grades": "V9+"
+        }
+      ],
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 9,
+          "label": "Under-18 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://climbingdistrict.uk/pricing/"
         }
       ]
     },
@@ -889,7 +1013,18 @@ const DATA = {
         }
       ],
       "ac": "partial",
-      "ac_note": "AC in annex only"
+      "ac_note": "AC in annex only",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "nhs",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://www.citybouldering.co.uk/pricing"
+      }
     },
     {
       "id": "cb_whitecity",
@@ -1012,7 +1147,18 @@ const DATA = {
         "[Student Social](https://www.citybouldering.co.uk/events/student-social) — Thu 18:00-21:00, £9.50 entry",
         "[Members Social](https://www.citybouldering.co.uk/events/members-social) — Fri, members only (free)",
         "[Drill It!](https://www.citybouldering.co.uk/events/drill-it) — Tue 19:00-20:00, coached drills, £14.95 (members free)"
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "nhs",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://www.citybouldering.co.uk/pricing"
+      }
     },
     {
       "id": "cb_stratford",
@@ -1160,7 +1306,18 @@ const DATA = {
           "women_only": true,
           "source": "citybouldering.co.uk event page + user, 2026-11-26"
         }
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "nhs",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://www.citybouldering.co.uk/pricing"
+      }
     },
     {
       "id": "mileend",
@@ -2058,7 +2215,57 @@ const DATA = {
       "events_url": "https://thereach.org.uk/events",
       "instagram": "thereachclimbingwall",
       "classes_url": "https://thereach.org.uk/courses",
-      "class_info": "[Taster session](https://thereach.org.uk/courses/taster-session) £20; [Beginners Course](https://thereach.org.uk/courses/reach-beginners-course) £70; [Skills courses](https://thereach.org.uk/courses/all) £25 each; [Learn to Lead](https://thereach.org.uk/courses/learn-lead-climb) £75; [1-to-1 coaching](https://thereach.org.uk/courses/development-coaching-1-1) £120."
+      "class_info": "[Taster session](https://thereach.org.uk/courses/taster-session) £20; [Beginners Course](https://thereach.org.uk/courses/reach-beginners-course) £70; [Skills courses](https://thereach.org.uk/courses/all) £25 each; [Learn to Lead](https://thereach.org.uk/courses/learn-lead-climb) £75; [1-to-1 coaching](https://thereach.org.uk/courses/development-coaching-1-1) £120.",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_65_plus",
+          "paraclimber",
+          "universal_credit",
+          "means_tested"
+        ],
+        "source": "https://thereach.org.uk/prices"
+      },
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 8,
+          "label": "Under-18 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://thereach.org.uk/prices"
+        },
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 14,
+          "label": "BMC member entry",
+          "eligible_for": [
+            "bmc_member"
+          ],
+          "source": "https://thereach.org.uk/prices"
+        }
+      ]
     },
     {
       "id": "rise",
@@ -2277,7 +2484,13 @@ const DATA = {
         {
           "colour": "Purple"
         }
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "team_gb"
+        ],
+        "source": "https://www.climbinggymsen.co.uk/prices"
+      }
     },
     {
       "id": "westway",
@@ -2481,7 +2694,18 @@ const DATA = {
           "women_only": true,
           "source": "citybouldering.co.uk event page + user, 2026-11-26"
         }
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "nhs",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://www.citybouldering.co.uk/pricing"
+      }
     },
     {
       "id": "substation_brixton",
@@ -2698,7 +2922,43 @@ const DATA = {
           "19:00"
         ]
       },
-      "hours_assumed": false
+      "hours_assumed": false,
+      "concession_eligibility": {
+        "eligible_for": [
+          "blue_light",
+          "nhs",
+          "teacher",
+          "armed_forces",
+          "carer",
+          "blue_badge",
+          "pip",
+          "dla",
+          "attendance_allowance"
+        ],
+        "source": "https://gantryclimbing.com/"
+      },
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 9,
+          "label": "Under-18 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://gantryclimbing.com/"
+        }
+      ]
     },
     {
       "id": "blocfit",
@@ -2786,7 +3046,15 @@ const DATA = {
       "instagram": "blocfit",
       "events_url": "https://www.blocfit.co.uk/events",
       "classes_url": "https://www.blocfit.co.uk/courses-and-coaching",
-      "class_info": "[Courses & coaching](https://www.blocfit.co.uk/courses-and-coaching) — see the website for current courses and prices."
+      "class_info": "[Courses & coaching](https://www.blocfit.co.uk/courses-and-coaching) — see the website for current courses and prices.",
+      "concession_eligibility": {
+        "eligible_for": [
+          "blue_light",
+          "teacher",
+          "emergency_services_fire"
+        ],
+        "source": "https://www.blocfit.co.uk/prices"
+      }
     },
     {
       "id": "muro",
@@ -2863,7 +3131,37 @@ const DATA = {
       "instagram": "muro_peckham",
       "classes_url": "https://www.muroclimbing.com/page/classes-and-coaching",
       "class_info": "[Intro to Bouldering](https://www.muroclimbing.com/page/intro-to-bouldering) coached session for new adult climbers; [Bouldering Fundamentals](https://www.muroclimbing.com/page/bouldering-fundamentals) 3-week technique course; [new climber packages](https://www.muroclimbing.com/page/new-climber-packages) incl. 3 months' unlimited climbing with coaching (£150).",
-      "events_url": "https://www.muroclimbing.com/page/events"
+      "events_url": "https://www.muroclimbing.com/page/events",
+      "concession_eligibility": {
+        "eligible_for": [
+          "blue_light",
+          "teacher",
+          "universal_credit",
+          "jsa"
+        ],
+        "source": "https://www.muroclimbing.com/"
+      },
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 8.5,
+          "label": "Under-16 day pass (1:1 supervision)",
+          "eligible_for": [
+            "age_11_15"
+          ],
+          "source": "https://www.muroclimbing.com/"
+        }
+      ]
     },
     {
       "id": "rhino_bromley",
@@ -2950,7 +3248,21 @@ const DATA = {
       "instagram": "rhinoboulder_bromley",
       "events_url": "https://rhinoboulder.co.uk/news/",
       "classes_url": "https://rhinoboulder.co.uk/classes-courses/",
-      "class_info": "[Adult Improvers](https://rhinoboulder.co.uk/classes-courses/) Mondays 7:30-9pm, max 6, £12.50 + entry; [first-time sessions](https://rhinoboulder.co.uk/classes-courses/); [kids climbing](https://rhinoboulder.co.uk/kids-climbing/); [yoga & Pilates](https://rhinoboulder.co.uk/yoga/); [Climb & Connect](https://rhinoboulder.co.uk/climb-connect/)."
+      "class_info": "[Adult Improvers](https://rhinoboulder.co.uk/classes-courses/) Mondays 7:30-9pm, max 6, £12.50 + entry; [first-time sessions](https://rhinoboulder.co.uk/classes-courses/); [kids climbing](https://rhinoboulder.co.uk/kids-climbing/); [yoga & Pilates](https://rhinoboulder.co.uk/yoga/); [Climb & Connect](https://rhinoboulder.co.uk/climb-connect/).",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_60_64",
+          "age_65_plus",
+          "blue_light",
+          "jsa",
+          "pip",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://rhinoboulder.co.uk/climbing-prices/"
+      }
     },
     {
       "id": "mount_palace",
@@ -3022,7 +3334,29 @@ const DATA = {
       "hours_assumed": false,
       "instagram": "_mountpalace_",
       "classes_url": "https://www.mountpalace.org/climb",
-      "class_info": "[Adult roped climbing workshop](https://www.mountpalace.org/climb) 2 hours, £20, gear included; under-18 term courses £12.50 a lesson ([instructed sessions currently paused](https://www.mountpalace.org/climb))."
+      "class_info": "[Adult roped climbing workshop](https://www.mountpalace.org/climb) 2 hours, £20, gear included; under-18 term courses £12.50 a lesson ([instructed sessions currently paused](https://www.mountpalace.org/climb)).",
+      "restricted_slots": [
+        {
+          "days": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ],
+          "start": "00:00",
+          "end": "23:59",
+          "price": 7.5,
+          "label": "Under-18 day pass",
+          "eligible_for": [
+            "age_11_15",
+            "age_16_17"
+          ],
+          "source": "https://www.mountpalace.org/prices"
+        }
+      ]
     },
     {
       "id": "the_nest",
@@ -3205,7 +3539,18 @@ const DATA = {
       "events_url": "https://spiderclimbing.com/yellow-spider/",
       "route_setting_url": "https://spiderclimbing.com/yellow-spider/route-setting/",
       "classes_url": "https://spiderclimbing.com/yellow-spider/",
-      "class_info": "[Bouldering induction](https://spiderclimbing.com/yellow-spider/); [adult coaching & learn to climb](https://spiderclimbing.com/yellow-spider/); private coaching; kids sessions, holiday climbing and termly clubs; adult socials."
+      "class_info": "[Bouldering induction](https://spiderclimbing.com/yellow-spider/); [adult coaching & learn to climb](https://spiderclimbing.com/yellow-spider/); private coaching; kids sessions, holiday climbing and termly clubs; adult socials.",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_65_plus",
+          "disabled",
+          "emergency_services",
+          "mountain_rescue",
+          "armed_forces",
+          "jsa"
+        ],
+        "source": "https://spiderclimbing.com/yellow-spider/prices-and-memberships/"
+      }
     },
     {
       "id": "lcc_vauxwall_west",
@@ -3341,7 +3686,20 @@ const DATA = {
         "Women+ Social"
       ],
       "ac": "full",
-      "ac_note": "fully air conditioned"
+      "ac_note": "fully air conditioned",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_vauxwall_east",
@@ -3469,7 +3827,20 @@ const DATA = {
         "Boulderama — coached bouldering (free)"
       ],
       "ac": "full",
-      "ac_note": "air-conditioned (~20°C regulated)"
+      "ac_note": "air-conditioned (~20°C regulated)",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_harrowall",
@@ -3603,7 +3974,20 @@ const DATA = {
       "class_info": "[Bouldering Basics](https://londonclimbingcentres.co.uk/classes-courses/) £35 -> £17.50 with code NEW50 (1hr, incl. shoes + registration); [Foundation Course](https://londonclimbingcentres.co.uk/classes-courses/) £80 (3x1hr); [Route Setting Course](https://londonclimbingcentres.co.uk/route-setting-courses/) £150 (full day, 8am-5pm).",
       "socials": [
         "Women+ Social"
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_croywall",
@@ -3753,7 +4137,20 @@ const DATA = {
       "class_info": "[Bouldering Basics](https://londonclimbingcentres.co.uk/classes-courses/) £35 -> £17.50 with code NEW50 (1hr, incl. shoes + registration); [Foundation Course](https://londonclimbingcentres.co.uk/classes-courses/) £80 (3x1hr); [Route Setting Course](https://londonclimbingcentres.co.uk/route-setting-courses/) £150 (full day, 8am-5pm).",
       "socials": [
         "Women+ Social"
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_ravenswall",
@@ -3882,7 +4279,20 @@ const DATA = {
         "Improvers Social — Tue 19:00-20:30 (free)",
         "Women+ Social",
         "Board Social (coached)"
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_canarywall",
@@ -4010,7 +4420,20 @@ const DATA = {
         "Boulderama — coached bouldering (free)",
         "Women+ Social",
         "Board Social (coached)"
-      ]
+      ],
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_bethwall",
@@ -4148,7 +4571,20 @@ const DATA = {
         "Board Social (Women+)"
       ],
       "ac": "full",
-      "ac_note": "fully air conditioned"
+      "ac_note": "fully air conditioned",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     },
     {
       "id": "lcc_eustonwall",
@@ -4277,7 +4713,20 @@ const DATA = {
         "Board Social (Women+)"
       ],
       "ac": "full",
-      "ac_note": "fully air conditioned"
+      "ac_note": "fully air conditioned",
+      "concession_eligibility": {
+        "eligible_for": [
+          "age_11_15",
+          "age_16_17",
+          "age_65_plus",
+          "apprentice",
+          "universal_credit",
+          "unemployed",
+          "disabled",
+          "carer"
+        ],
+        "source": "https://londonclimbingcentres.co.uk/terms-conditions/#concessions"
+      }
     }
   ],
   "limited_promotions": [
@@ -4588,41 +5037,64 @@ let BANK_HOLIDAYS=null; // Set of "YYYY-MM-DD" (England & Wales), loaded from go
 const ymd = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 function isBH(when){ return BANK_HOLIDAYS ? BANK_HOLIDAYS.has(ymd(when)) : false; }
 
-function applicable(gym, when, conc){
+// The site uses the public comparison by default. Personal prices use verified eligibility codes.
+function pricingSlots(gym, discounts){
+  const slots=gym.magic_slots||[];
+  if(!discounts?.size) return slots;
+  return slots.concat((gym.restricted_slots||[]).filter(s=>
+    !s.women_only && !s.postcodes?.length && s.eligible_for?.some(category=>discounts.has(category))));
+}
+function hasConcession(gym, student, discounts){
+  if(student) return true;
+  if(!discounts?.size) return false;
+  const categories=new Set(discounts);
+  if(categories.has("emergency_services_fire")) categories.add("emergency_services");
+  if(categories.has("blue_light") && categories.has("emergency_services")) categories.add("blue_light_emergency");
+  return gym.concession_eligibility?.eligible_for?.some(category=>categories.has(category))||false;
+}
+
+function applicable(gym, when, conc, discounts){
+  const student=conc||discounts?.has("student");
   const day = WD[(when.getDay()+6)%7];           // JS Sun=0 -> our Mon=0
   const mins = when.getHours()*60 + when.getMinutes();
   const p = gym.payg;
   const bh = isBH(when);
   // magic slots
   let bestMagic=null;
-  for(const s of (gym.magic_slots||[])){
+  for(const s of pricingSlots(gym,discounts)){
     if(s.days.includes(day) && inWindow(day,mins,{days:s.days,start:s.start,end:s.end})){
       if(s.months && !s.months.includes(when.getMonth()+1)) continue;
       if(s.except_bank_holidays && bh) continue;
       const lbl=(s.label||"magic");
-      if(lbl.toLowerCase().includes("concession") && !conc) continue;
-      const full = /off[- ]?peak/i.test(lbl)
+      if(lbl.toLowerCase().includes("concession") && !student) continue;
+      const full = s.eligible_for?.length || /off[- ]?peak/i.test(lbl)
         ? (lbl+(s.prebook?" (pre-book)":""))
         : ("super off-peak ("+lbl+(s.prebook?", pre-book":"")+")");
       if(!bestMagic || s.price<bestMagic[0]) bestMagic=[s.price,full];
     }
   }
-  if(bestMagic) return {price:bestMagic[0],label:bestMagic[1],kind:"magic"};
+  const deal=bestMagic && {price:bestMagic[0],label:bestMagic[1],kind:"magic"};
+  if(deal && !discounts?.size) return deal;
   const wins = offpeakWindows(gym);
   const isOff = wins.some(w=>inWindow(day,mins,w) && !(w.except_bank_holidays && bh));
   const concOnly = wins.some(w=>w.concession_only);
-  let off,peak;
-  if(conc){ off=p.concession_offpeak; peak=p.concession_peak; }
-  else{ off=p.adult_offpeak; peak=p.adult_peak; if(concOnly) off=null; }
-  if(isOff && off!=null) return {price:off,label:"off-peak",kind:"off"};
-  if(peak!=null) return {price:peak,label:"peak",kind:"peak"};
-  if(off!=null && wins.length===0) return {price:off,label:"off-peak",kind:"off"};
-  return {price:null,label:"no data",kind:"none"};
+  function basePrice(peak,off,prefix){
+    if(isOff && off!=null) return {price:off,label:prefix+"off-peak",kind:"off"};
+    if(peak!=null) return {price:peak,label:prefix+"peak",kind:"peak"};
+    if(off!=null && wins.length===0) return {price:off,label:prefix+"off-peak",kind:"off"};
+    return {price:null,label:"no data",kind:"none"};
+  }
+  const adult=basePrice(p.adult_peak,concOnly?null:p.adult_offpeak,"");
+  const eligible=hasConcession(gym,student,discounts);
+  const concession=eligible?basePrice(p.concession_peak,p.concession_offpeak,discounts?.size?"concession ":""):adult;
+  if(!discounts?.size) return concession;
+  const standard=(concession.price??Infinity)<(adult.price??Infinity)?concession:adult;
+  return deal && deal.price<=(standard.price??Infinity)?deal:standard;
 }
 
 // Prices are constant between window boundaries. Snap each change to the first
 // sample that would see it, keeping the same times as the quarter-hour scan.
-function dayPriceBoundaries(gym, date, step){
+function dayPriceBoundaries(gym, date, step, discounts){
   const end=24*60, boundaries=new Set([0,end]);
   const year=date.getFullYear(), month=date.getMonth(), day=date.getDate();
   const midnight=new Date(year,month,day), tomorrow=new Date(year,month,day+1);
@@ -4635,20 +5107,20 @@ function dayPriceBoundaries(gym, date, step){
       const m=Math.ceil(toMin(time)/step)*step;
       if(m>0 && m<end) boundaries.add(m);
     }
-    for(const w of [...offpeakWindows(gym), ...(gym.magic_slots||[])]){
+    for(const w of [...offpeakWindows(gym), ...pricingSlots(gym,discounts)]){
       if(w.days.includes(weekday)){ addBoundary(w.start); addBoundary(w.end); }
     }
   }
   return [...boundaries].sort((a,b)=>a-b);
 }
 
-function bestOnDay(gym, date, conc, step){
+function bestOnDay(gym, date, conc, step, discounts){
   step=step||15;
-  const boundaries=dayPriceBoundaries(gym,date,step), runs=[];
+  const boundaries=dayPriceBoundaries(gym,date,step,discounts), runs=[];
   for(let i=0;i<boundaries.length-1;i++){
     const start=boundaries[i], end=boundaries[i+1];
     const w=new Date(date.getFullYear(),date.getMonth(),date.getDate(),0,start);
-    const r=applicable(gym,w,conc);
+    const r=applicable(gym,w,conc,discounts);
     if(r.price!=null) runs.push({start,end,...r});
   }
   if(!runs.length) return null;

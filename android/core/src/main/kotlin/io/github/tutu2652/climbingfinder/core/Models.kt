@@ -121,6 +121,7 @@ data class Gym(
      * list when shut. They win over the normal week on those dates.
      */
     val dateHours: Map<String, List<String>> = emptyMap(),
+    val concessionEligibility: Set<String> = emptySet(),
 ) {
     companion object {
         fun from(o: JsonObject): Gym {
@@ -190,6 +191,7 @@ data class Gym(
                 // Entries this version can't read are dropped rather than failing the gym.
                 restrictedSlots = o.objects("restricted_slots")
                     .mapNotNull { runCatching { MagicSlot.from(it) }.getOrNull() }.filter { it.isRestricted },
+                concessionEligibility = o.obj("concession_eligibility")?.strings("eligible_for")?.toSet().orEmpty(),
                 events = o.objects("events").mapNotNull { runCatching { GymEvent.from(it) }.getOrNull() },
                 dateHours = dateHoursFrom(o.obj("date_hours")),
             )
@@ -252,10 +254,11 @@ data class MagicSlot(
     val womenOnly: Boolean = false,
     /** Only for people living in these postcode districts, e.g. ["SE16"] (restricted slots only). */
     val postcodes: List<String> = emptyList(),
+    val eligibleFor: Set<String> = emptySet(),
 ) {
     val isConcession: Boolean get() = label.contains("concession", ignoreCase = true)
     val isAllDay: Boolean get() = start == "00:00" && end == "23:59"
-    val isRestricted: Boolean get() = womenOnly || postcodes.isNotEmpty()
+    val isRestricted: Boolean get() = womenOnly || postcodes.isNotEmpty() || eligibleFor.isNotEmpty()
 
     /** Who can get it, e.g. "women+" or "SE16 residents"; empty for everyone. */
     val condition: String get() = listOfNotNull(
@@ -275,6 +278,7 @@ data class MagicSlot(
             exceptBankHolidays = o.bool("except_bank_holidays") ?: false,
             womenOnly = o.bool("women_only") ?: false,
             postcodes = o.strings("postcodes")?.map { it.uppercase() } ?: emptyList(),
+            eligibleFor = o.strings("eligible_for")?.toSet().orEmpty(),
         )
     }
 }

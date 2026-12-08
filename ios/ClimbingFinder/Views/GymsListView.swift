@@ -95,7 +95,7 @@ struct GymsListView: View {
         let conc = model.concession
         let key: (Gym) -> Double
         switch sort {
-        case .peak: key = { $0.peakPrice(conc: conc) ?? .infinity }
+        case .peak: key = { $0.peakPrice(conc: conc, eligibility: model.eligibility) ?? .infinity }
         case .offpeak: key = { $0.bestOffpeak(conc: conc, eligibility: model.eligibility) ?? .infinity }
         default: key = { model.distanceKm($0) ?? .infinity }
         }
@@ -122,7 +122,7 @@ private struct GymRow: View {
                 Text([gym.area, gym.zoneLabel, gym.typeLabel].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 6) {
-                    Pill(text: "peak " + formatPrice(gym.peakPrice(conc: conc)), color: .peakPurple)
+                    Pill(text: "peak " + formatPrice(gym.peakPrice(conc: conc, eligibility: model.eligibility)), color: .peakPurple)
                     if let off = gym.bestOffpeak(conc: conc, eligibility: model.eligibility) {
                         Pill(text: "from " + formatPrice(off), color: .amber)
                     }

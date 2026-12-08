@@ -75,12 +75,69 @@ struct DealOption {
     let when: String
 }
 
-/// Who the climber is, for the cheap slots only some people can get. Set in More → Prices
-/// for you and kept on the phone. Nobody qualifies by default, which matches the website
-/// and the command line (they never price restricted slots).
+enum DiscountEligibility: String, CaseIterable, Identifiable {
+    case student, apprentice, teacher, nhs, emergencyServices = "emergency_services", fireAndRescue = "emergency_services_fire"
+    case blueLight = "blue_light", mountainRescue = "mountain_rescue", armedForces = "armed_forces"
+    case age11To15 = "age_11_15", age16To17 = "age_16_17", age60To64 = "age_60_64", age65Plus = "age_65_plus"
+    case disabled, paraclimber, stepFree = "step_free", carer, blueBadge = "blue_badge"
+    case universalCredit = "universal_credit", unemployed, jsa, pip, dla
+    case attendanceAllowance = "attendance_allowance", workingTaxCredit = "working_tax_credit", meansTested = "means_tested"
+    case bmcMember = "bmc_member", teamGB = "team_gb"
+
+    var id: String { rawValue }
+    static let ageOptions: [Self] = [.age11To15, .age16To17, .age60To64, .age65Plus]
+
+    var title: String {
+        switch self {
+        case .student: "Student"
+        case .apprentice: "Apprentice"
+        case .teacher: "Teacher"
+        case .nhs: "NHS staff"
+        case .emergencyServices: "Police or ambulance staff"
+        case .fireAndRescue: "Fire and Rescue staff"
+        case .blueLight: "Blue Light Card"
+        case .mountainRescue: "Mountain rescue"
+        case .armedForces: "Armed forces"
+        case .age11To15: "11–15"
+        case .age16To17: "16–17"
+        case .age60To64: "60–64"
+        case .age65Plus: "65+"
+        case .disabled: "Disabled climber"
+        case .paraclimber: "Paraclimber"
+        case .stepFree: "Cannot safely use stairs"
+        case .carer: "Carer"
+        case .blueBadge: "Blue Badge"
+        case .universalCredit: "Universal Credit"
+        case .unemployed: "Registered unemployed"
+        case .jsa: "Jobseeker’s Allowance"
+        case .pip: "Personal Independence Payment"
+        case .dla: "Disability Living Allowance"
+        case .attendanceAllowance: "Attendance Allowance"
+        case .workingTaxCredit: "Working Tax Credit"
+        case .meansTested: "Other means-tested benefits"
+        case .bmcMember: "BMC member"
+        case .teamGB: "Team GB"
+        }
+    }
+}
+
+/// The climber's eligibility, saved in More → Prices for you.
 struct Eligibility: Equatable {
     var women = false
     var postcode = ""
+    var discounts: Set<String> = []
+
+    var concessionCategories: Set<String> {
+        var categories = discounts
+        if discounts.contains(DiscountEligibility.fireAndRescue.rawValue) {
+            categories.insert(DiscountEligibility.emergencyServices.rawValue)
+        }
+        if categories.contains(DiscountEligibility.emergencyServices.rawValue),
+           categories.contains(DiscountEligibility.blueLight.rawValue) {
+            categories.insert("blue_light_emergency")
+        }
+        return categories
+    }
 
     /// The postcode district ("SE16" from "se16 4dg" or "SE16"), or nil if too short.
     var district: String? {
@@ -91,6 +148,7 @@ struct Eligibility: Equatable {
 
     func allows(_ s: MagicSlot) -> Bool {
         if s.womenOnly && !women { return false }
+        if !s.eligibleFor.isEmpty && discounts.isDisjoint(with: s.eligibleFor) { return false }
         if !s.postcodes.isEmpty {
             guard let d = district, s.postcodes.contains(d) else { return false }
         }
@@ -157,24 +215,36 @@ struct Pricer {
             if let months = s.months, !months.contains(when.month) { continue }
             if s.exceptBankHolidays && bh { continue }
             let lbl = s.label
-            if lbl.lowercased().contains("concession") && !conc { continue }
+            if s.isConcession && !conc && !eligibility.discounts.contains(DiscountEligibility.student.rawValue) { continue }
             if lbl.range(of: "board[- ]?only", options: [.regularExpression, .caseInsensitive]) != nil { continue }
-            let full = lbl.range(of: "off[- ]?peak", options: [.regularExpression, .caseInsensitive]) != nil
+            let full = !s.eligibleFor.isEmpty || lbl.range(of: "off[- ]?peak", options: [.regularExpression, .caseInsensitive]) != nil
                 ? lbl + (s.prebook ? " (pre-book)" : "")
                 : "super off-peak (" + lbl + (s.prebook ? ", pre-book" : "") + ")"
             if bestMagic == nil || s.price < bestMagic!.0 { bestMagic = (s.price, full) }
         }
-        if let m = bestMagic { return PriceResult(price: m.0, label: m.1, kind: .magic) }
+        if eligibility.discounts.isEmpty, let m = bestMagic {
+            return PriceResult(price: m.0, label: m.1, kind: .magic)
+        }
         let wins = gym.offpeakWindows
         let isOff = wins.contains { inWindow(day, mins, days: $0.days, start: $0.start, end: $0.end) && !($0.exceptBankHolidays && bh) }
         let concOnly = wins.contains { $0.concessionOnly }
-        var off: Double?, peak: Double?
-        if conc { off = p.concessionOffpeak; peak = p.concessionPeak }
-        else { off = p.adultOffpeak; peak = p.adultPeak; if concOnly { off = nil } }
-        if isOff, let off { return PriceResult(price: off, label: "off-peak", kind: .off) }
-        if let peak { return PriceResult(price: peak, label: "peak", kind: .peak) }
-        if let off, wins.isEmpty { return PriceResult(price: off, label: "off-peak", kind: .off) }
-        return PriceResult(price: nil, label: "no data", kind: .none)
+        func basePrice(peak: Double?, off: Double?, label: String) -> PriceResult {
+            if isOff, let off { return PriceResult(price: off, label: label + "off-peak", kind: .off) }
+            if let peak { return PriceResult(price: peak, label: label + "peak", kind: .peak) }
+            if let off, wins.isEmpty { return PriceResult(price: off, label: label + "off-peak", kind: .off) }
+            return PriceResult(price: nil, label: "no data", kind: .none)
+        }
+        let adult = basePrice(peak: p.adultPeak, off: concOnly ? nil : p.adultOffpeak, label: "")
+        let eligible = gym.hasConcession(conc: conc, eligibility: eligibility)
+        let concession = eligible
+            ? basePrice(peak: p.concessionPeak, off: p.concessionOffpeak, label: eligibility.discounts.isEmpty ? "" : "concession ")
+            : adult
+        if eligibility.discounts.isEmpty { return concession }
+        let standard = (concession.price ?? .infinity) < (adult.price ?? .infinity) ? concession : adult
+        if let m = bestMagic, m.0 <= (standard.price ?? .infinity) {
+            return PriceResult(price: m.0, label: m.1, kind: .magic)
+        }
+        return standard
     }
 
     /// Price each stretch once. A boundary between grid points takes effect at the next sample.
@@ -230,15 +300,17 @@ struct Pricer {
         for s in gym.slots(eligibility) where s.days.contains(day) && fits(s.start, s.end) {
             if let months = s.months, !months.contains(when.month) { continue }
             if s.exceptBankHolidays && bh { continue }
-            if s.isConcession && !conc { continue }
+            if s.isConcession && !conc && !eligibility.discounts.contains(DiscountEligibility.student.rawValue) { continue }
             let w = s.isAllDay ? "any time" : (s.start + "-" + s.end) + (s.prebook ? " (pre-book)" : "")
             opts.append(DealOption(price: s.price, label: s.label.replacingFirst(" (concession)", with: ""), when: w))
         }
         let wins = gym.offpeakWindows
         let w = wins.first { $0.days.contains(day) && !($0.exceptBankHolidays && bh) }
         let concOnly = wins.contains { $0.concessionOnly }
-        var off = conc ? (p.concessionOffpeak ?? p.adultOffpeak) : p.adultOffpeak
-        if !conc && concOnly { off = nil }
+        let eligible = gym.hasConcession(conc: conc, eligibility: eligibility)
+        let adultOff = concOnly ? nil : p.adultOffpeak
+        let off = eligibility.discounts.isEmpty && conc ? (p.concessionOffpeak ?? p.adultOffpeak)
+            : [adultOff, eligible ? p.concessionOffpeak : nil].compactMap { $0 }.min()
         if let w, let off, fits(w.start, w.end) { opts.append(DealOption(price: off, label: "off-peak", when: w.start + "-" + w.end)) }
         return opts.enumerated().sorted { ($0.element.price, $0.offset) < ($1.element.price, $1.offset) }.map(\.element)
     }
@@ -398,13 +470,28 @@ extension Gym {
         return parts.joined(separator: "; ") + (hoursAssumed ? " (approx)" : "")
     }
 
-    func peakPrice(conc: Bool) -> Double? { conc ? payg.concessionPeak : payg.adultPeak }
+    func hasConcession(conc: Bool, eligibility: Eligibility) -> Bool {
+        conc || eligibility.discounts.contains(DiscountEligibility.student.rawValue)
+            || concessionEligibility.map { !$0.eligibleFor.isDisjoint(with: eligibility.concessionCategories) } == true
+    }
+
+    func peakPrice(conc: Bool, eligibility: Eligibility = Eligibility()) -> Double? {
+        if eligibility.discounts.isEmpty { return conc ? payg.concessionPeak : payg.adultPeak }
+        return [payg.adultPeak, hasConcession(conc: conc, eligibility: eligibility) ? payg.concessionPeak : nil]
+            .compactMap { $0 }.min()
+    }
 
     /// Cheapest off-peak / deal price the selected climber can actually use.
     func bestOffpeak(conc: Bool, eligibility: Eligibility = Eligibility()) -> Double? {
         var ps: [Double] = []
-        if let off = conc ? (payg.concessionOffpeak ?? payg.adultOffpeak) : payg.adultOffpeak { ps.append(off) }
-        for s in slots(eligibility) where conc || !s.isConcession { ps.append(s.price) }
+        if eligibility.discounts.isEmpty {
+            if let off = conc ? (payg.concessionOffpeak ?? payg.adultOffpeak) : payg.adultOffpeak { ps.append(off) }
+        } else {
+            if let off = payg.adultOffpeak, !offpeakWindows.contains(where: \.concessionOnly) { ps.append(off) }
+            if hasConcession(conc: conc, eligibility: eligibility), let off = payg.concessionOffpeak { ps.append(off) }
+        }
+        let student = conc || eligibility.discounts.contains(DiscountEligibility.student.rawValue)
+        for s in slots(eligibility) where student || !s.isConcession { ps.append(s.price) }
         return ps.min()
     }
 

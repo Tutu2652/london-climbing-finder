@@ -26,7 +26,7 @@ struct MoreView: View {
                     }
                 }
             } footer: {
-                Text("Shows women+ session and local-resident prices you can get.")
+                Text("Set your discount eligibility, women+ sessions and local-resident prices.")
             }
             Section {
                 NavigationLink { DealsView() } label: { Label("Deals & offers", systemImage: "tag") }
@@ -72,14 +72,15 @@ struct MoreView: View {
     }
 
     private var pricesForYouSummary: String {
-        let parts = [model.gender == .unset ? nil : model.gender.title,
-                     model.eligibility.district]
-        let s = parts.compactMap { $0 }.joined(separator: " · ")
-        return s.isEmpty ? "Not set" : s
+        guard model.personalPricing else { return "Standard adult" }
+        if !model.discounts.isEmpty || model.eligibility.women || model.eligibility.district != nil {
+            return "Personalised"
+        }
+        return "Set eligibility"
     }
 }
 
-/// Gender (for women+ sessions) and home postcode (for local-resident days).
+/// The climber's price category and eligibility for special sessions.
 @MainActor
 struct PricesForYouSettings: View {
     @Environment(AppModel.self) private var model
@@ -87,6 +88,20 @@ struct PricesForYouSettings: View {
     var body: some View {
         @Bindable var model = model
         List {
+            Section {
+                Picker("Pricing", selection: $model.personalPricing) {
+                    Text("Standard adult").tag(false)
+                    Text("Prices for you").tag(true)
+                }
+                NavigationLink {
+                    DiscountEligibilitySettings()
+                } label: {
+                    LabeledContent("Discount eligibility",
+                                   value: model.discounts.isEmpty ? "None" : "\(model.discounts.count) selected")
+                }
+            } footer: {
+                Text("Select every discount you qualify for. Prices for you shows the lowest eligible day-pass rate at each gym. Bring the proof the gym asks for.")
+            }
             Section {
                 Picker("Gender", selection: $model.gender) {
                     ForEach(Gender.allCases) { Text($0.title).tag($0) }
@@ -103,11 +118,64 @@ struct PricesForYouSettings: View {
             } footer: {
                 Text("Adds local-resident days for your postcode district"
                      + (model.eligibility.district.map { " (\($0))" } ?? "")
-                     + ". Separate from your travel start. Both settings stay on this phone.")
+                     + ". Separate from your travel start. These settings stay on this phone.")
             }
         }
+        .pickerStyle(.menu)
         .navigationTitle("Prices for you")
         .inlineTitle()
+    }
+}
+
+@MainActor
+private struct DiscountEligibilitySettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        List {
+            Section {
+                Picker("Age group", selection: age) {
+                    Text("None").tag(DiscountEligibility?.none)
+                    ForEach(DiscountEligibility.ageOptions) { type in Text(type.title).tag(Optional(type)) }
+                }
+                .pickerStyle(.menu)
+            }
+            categories("Education", [.student, .apprentice, .teacher])
+            categories("Work and service", [.blueLight, .nhs, .emergencyServices, .fireAndRescue, .mountainRescue, .armedForces],
+                       note: "Some gyms ask for both a Blue Light Card and proof of emergency services employment.")
+            categories("Accessibility and care", [.disabled, .paraclimber, .stepFree, .carer, .blueBadge])
+            categories("Benefits", [.universalCredit, .unemployed, .jsa, .pip, .dla, .attendanceAllowance, .workingTaxCredit, .meansTested])
+            categories("Climbing affiliations", [.bmcMember, .teamGB])
+        }
+        .navigationTitle("Discount eligibility")
+        .inlineTitle()
+    }
+
+    private var age: Binding<DiscountEligibility?> {
+        Binding {
+            DiscountEligibility.ageOptions.first { model.discounts.contains($0.rawValue) }
+        } set: { selected in
+            var discounts = model.discounts.subtracting(DiscountEligibility.ageOptions.map(\.rawValue))
+            if let selected { discounts.insert(selected.rawValue) }
+            model.discounts = discounts
+        }
+    }
+
+    private func categories(_ title: String, _ types: [DiscountEligibility], note: String? = nil) -> some View {
+        Section {
+            ForEach(types) { type in
+                Toggle(type.title, isOn: Binding {
+                    model.discounts.contains(type.rawValue)
+                } set: { selected in
+                    if selected { model.discounts.insert(type.rawValue) }
+                    else { model.discounts.remove(type.rawValue) }
+                })
+            }
+        } header: {
+            Text(title)
+        } footer: {
+            if let note { Text(note) }
+        }
     }
 }
 

@@ -30,7 +30,24 @@ function hoursOn(g, when){
   return h[WD[(when.getDay()+6)%7]]||null;
 }
 
-function applicable(gym, when, conc){
+// The site uses the public comparison by default. Personal prices use verified eligibility codes.
+function pricingSlots(gym, discounts){
+  const slots=gym.magic_slots||[];
+  if(!discounts?.size) return slots;
+  return slots.concat((gym.restricted_slots||[]).filter(s=>
+    !s.women_only && !s.postcodes?.length && s.eligible_for?.some(category=>discounts.has(category))));
+}
+function hasConcession(gym, student, discounts){
+  if(student) return true;
+  if(!discounts?.size) return false;
+  const categories=new Set(discounts);
+  if(categories.has("emergency_services_fire")) categories.add("emergency_services");
+  if(categories.has("blue_light") && categories.has("emergency_services")) categories.add("blue_light_emergency");
+  return gym.concession_eligibility?.eligible_for?.some(category=>categories.has(category))||false;
+}
+
+function applicable(gym, when, conc, discounts){
+  const student=conc||discounts?.has("student");
   const day = WD[(when.getDay()+6)%7];           // JS Sun=0 -> our Mon=0
   const mins = when.getHours()*60 + when.getMinutes();
   const p = gym.payg;
@@ -41,35 +58,41 @@ function applicable(gym, when, conc){
     return {price:null,label:"no data",kind:"none"};
   // magic slots
   let bestMagic=null;
-  for(const s of (gym.magic_slots||[])){
+  for(const s of pricingSlots(gym,discounts)){
     if(s.days.includes(day) && inWindow(day,mins,{days:s.days,start:s.start,end:s.end})){
       if(s.months && !s.months.includes(when.getMonth()+1)) continue;
       if(s.except_bank_holidays && bh) continue;
       const lbl=(s.label||"magic");
-      if(lbl.toLowerCase().includes("concession") && !conc) continue;
+      if(lbl.toLowerCase().includes("concession") && !student) continue;
       if(/board[- ]?only/i.test(lbl)) continue;   // board-only isn't standard entry — don't price it
-      const full = /off[- ]?peak/i.test(lbl)
+      const full = s.eligible_for?.length || /off[- ]?peak/i.test(lbl)
         ? (lbl+(s.prebook?" (pre-book)":""))
         : ("super off-peak ("+lbl+(s.prebook?", pre-book":"")+")");
       if(!bestMagic || s.price<bestMagic[0]) bestMagic=[s.price,full];
     }
   }
-  if(bestMagic) return {price:bestMagic[0],label:bestMagic[1],kind:"magic"};
+  const deal=bestMagic && {price:bestMagic[0],label:bestMagic[1],kind:"magic"};
+  if(deal && !discounts?.size) return deal;
   const wins = offpeakWindows(gym);
   const isOff = wins.some(w=>inWindow(day,mins,w) && !(w.except_bank_holidays && bh));
   const concOnly = wins.some(w=>w.concession_only);
-  let off,peak;
-  if(conc){ off=p.concession_offpeak; peak=p.concession_peak; }
-  else{ off=p.adult_offpeak; peak=p.adult_peak; if(concOnly) off=null; }
-  if(isOff && off!=null) return {price:off,label:"off-peak",kind:"off"};
-  if(peak!=null) return {price:peak,label:"peak",kind:"peak"};
-  if(off!=null && wins.length===0) return {price:off,label:"off-peak",kind:"off"};
-  return {price:null,label:"no data",kind:"none"};
+  function basePrice(peak,off,prefix){
+    if(isOff && off!=null) return {price:off,label:prefix+"off-peak",kind:"off"};
+    if(peak!=null) return {price:peak,label:prefix+"peak",kind:"peak"};
+    if(off!=null && wins.length===0) return {price:off,label:prefix+"off-peak",kind:"off"};
+    return {price:null,label:"no data",kind:"none"};
+  }
+  const adult=basePrice(p.adult_peak,concOnly?null:p.adult_offpeak,"");
+  const eligible=hasConcession(gym,student,discounts);
+  const concession=eligible?basePrice(p.concession_peak,p.concession_offpeak,discounts?.size?"concession ":""):adult;
+  if(!discounts?.size) return concession;
+  const standard=(concession.price??Infinity)<(adult.price??Infinity)?concession:adult;
+  return deal && deal.price<=(standard.price??Infinity)?deal:standard;
 }
 
 // Prices are constant between window boundaries. Snap each change to the first
 // sample that would see it, keeping the same times as the quarter-hour scan.
-function dayPriceBoundaries(gym, date, step){
+function dayPriceBoundaries(gym, date, step, discounts){
   const end=24*60, boundaries=new Set([0,end]);
   const year=date.getFullYear(), month=date.getMonth(), day=date.getDate();
   const midnight=new Date(year,month,day), tomorrow=new Date(year,month,day+1);
@@ -82,7 +105,7 @@ function dayPriceBoundaries(gym, date, step){
       const m=Math.ceil(toMin(time)/step)*step;
       if(m>0 && m<end) boundaries.add(m);
     }
-    for(const w of [...offpeakWindows(gym), ...(gym.magic_slots||[])]){
+    for(const w of [...offpeakWindows(gym), ...pricingSlots(gym,discounts)]){
       if(w.days.includes(weekday)){ addBoundary(w.start); addBoundary(w.end); }
     }
     for(const time of datedHours(gym,date)||[]) addBoundary(time);
@@ -90,13 +113,13 @@ function dayPriceBoundaries(gym, date, step){
   return [...boundaries].sort((a,b)=>a-b);
 }
 
-function bestOnDay(gym, date, conc, step){
+function bestOnDay(gym, date, conc, step, discounts){
   step=step||15;
-  const boundaries=dayPriceBoundaries(gym,date,step), runs=[];
+  const boundaries=dayPriceBoundaries(gym,date,step,discounts), runs=[];
   for(let i=0;i<boundaries.length-1;i++){
     const start=boundaries[i], end=boundaries[i+1];
     const w=new Date(date.getFullYear(),date.getMonth(),date.getDate(),0,start);
-    const r=applicable(gym,w,conc);
+    const r=applicable(gym,w,conc,discounts);
     if(r.price!=null) runs.push({start,end,...r});
   }
   if(!runs.length) return null;
@@ -116,15 +139,16 @@ function bestOnDay(gym, date, conc, step){
 }
 // All the distinct deal options available to `conc` on the given day (magic slots + off-peak),
 // cheapest first. Used to show "also …" alternatives next to the headline cheapest price.
-function slotsOnDay(gym, when, conc){
+function slotsOnDay(gym, when, conc, discounts){
+  const student=conc||discounts?.has("student");
   const day = WD[(when.getDay()+6)%7], bh=isBH(when), p=gym.payg;
   let opts=[];
-  (gym.magic_slots||[]).forEach(s=>{
+  pricingSlots(gym,discounts).forEach(s=>{
     if(!s.days.includes(day)) return;
     if(s.months && !s.months.includes(when.getMonth()+1)) return;
     if(s.except_bank_holidays && bh) return;
     const lbl=s.label||'deal';
-    if(/concession/i.test(lbl) && !conc) return;
+    if(/concession/i.test(lbl) && !student) return;
     const allday = s.start==='00:00' && s.end==='23:59';
     opts.push({price:s.price, label:lbl.replace(' (concession)',''),
                when: allday?'any time':(s.start+'-'+s.end)+(s.prebook?' (pre-book)':''), start:s.start, end:s.end});
@@ -133,7 +157,10 @@ function slotsOnDay(gym, when, conc){
   const w=wins.find(x=>x.days && x.days.includes(day) && !(x.except_bank_holidays && bh));
   const concOnly=wins.some(x=>x.concession_only);
   let off = conc ? (p.concession_offpeak ?? p.adult_offpeak) : p.adult_offpeak;
-  if(!conc && concOnly) off=null;
+  if(discounts?.size){
+    const prices=[concOnly?null:p.adult_offpeak,hasConcession(gym,student,discounts)?p.concession_offpeak:null].filter(price=>price!=null);
+    off=prices.length?Math.min(...prices):null;
+  }else if(!conc && concOnly) off=null;
   if(w && off!=null) opts.push({price:off, label:'off-peak', when:w.start+'-'+w.end, start:w.start, end:w.end});
   // On a date with dated hours, drop deals that fall outside the opening hours.
   const dated=datedHours(gym,when);
@@ -143,12 +170,12 @@ function slotsOnDay(gym, when, conc){
 }
 // The contiguous window on the selected day during which the price applicable at
 // `when` stays available (used by the specific-time mode of the Cheapest tab).
-function windowForTime(gym, when, conc, step){
+function windowForTime(gym, when, conc, step, discounts){
   step=step||15;
-  const target=applicable(gym,when,conc);
+  const target=applicable(gym,when,conc,discounts);
   if(target.price==null) return '';
   const Y=when.getFullYear(),M=when.getMonth(),D=when.getDate();
-  const at=m=>applicable(gym,new Date(Y,M,D,Math.floor(m/60),m%60),conc);
+  const at=m=>applicable(gym,new Date(Y,M,D,Math.floor(m/60),m%60),conc,discounts);
   const same=m=>{ const r=at(m); return r.price===target.price && r.label===target.label; };
   let m0=Math.floor((when.getHours()*60+when.getMinutes())/step)*step;
   let lo=m0, hi=m0;
