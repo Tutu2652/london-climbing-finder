@@ -3,8 +3,8 @@ window.CLIMBING_DATA = {
     "currency": "GBP",
     "last_research_date": "2026-12-08",
     "android_app": {
-      "version_code": 4,
-      "version_name": "0.4",
+      "version_code": 5,
+      "version_name": "0.5",
       "url": "https://github.com/Tutu2652/london-climbing-finder/releases/latest/download/london-climbing-finder.apk"
     },
     "sources": [
