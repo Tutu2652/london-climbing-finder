@@ -1227,6 +1227,42 @@ el.getElementById("geoloc").addEventListener("click",useMyLocation);
 el.getElementById("meta").textContent =
   DATA.gyms.length+" gyms · prices last checked "+DATA._meta.last_research_date+" (may have changed since) · GBP, indicative day-pass entry";
 
+/* "Get the app" banner. The version comes from _meta.android_app in gyms.json,
+   which is only raised once a release exists (see AGENTS.md), so the banner
+   never points at a version that can't be downloaded yet. Closing it hides it
+   until the next version. */
+(function(){
+  const box=el.getElementById("app-promo"), app=DATA._meta&&DATA._meta.android_app;
+  if(!box||!app||!app.version_name) return;
+  const ver=String(app.version_name), key="appPromoClosed";
+  try{ if(localStorage.getItem(key)===ver) return; }catch(e){}
+  const repo="https://github.com/Tutu2652/london-climbing-finder";
+  const apk=app.url||repo+"/releases/latest/download/london-climbing-finder.apk";
+  const ua=navigator.userAgent||"";
+  const isIOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  const android='<a class="btnlink'+(isIOS?'':' primary')+'" href="'+esc(apk)+'">Android: download the app</a>';
+  const iphone='<a class="btnlink'+(isIOS?' primary':'')+'" href="'+repo+'/blob/main/ios/README.md#install-it-without-a-mac" target="_blank" rel="noopener">iPhone: install with SideStore</a>';
+  const notes='<a class="btnlink" href="'+repo+'/releases/tag/v'+encodeURIComponent(ver)+'" target="_blank" rel="noopener">What’s new in '+esc(ver)+'</a>';
+  box.innerHTML=
+    '<div class="app-promo-copy">'+
+      '<h2 id="app-promo-title">Climb Finder app for iPhone and Android<span class="ver">v'+esc(ver)+'</span></h2>'+
+      '<p>Free. The same prices as this site, plus a climbing logbook in your pocket.</p>'+
+      '<ul>'+
+        '<li>Log sessions and climbs by hold colour or V grade, with grade pyramids and stats</li>'+
+        '<li>Highlights: your route photos and climb videos in one place</li>'+
+        '<li>Prices for you, with the discounts you qualify for</li>'+
+        '<li>Add your own gyms to log sessions while travelling</li>'+
+      '</ul>'+
+    '</div>'+
+    '<div class="app-promo-actions">'+(isIOS?iphone+android:android+iphone)+notes+'</div>'+
+    '<button type="button" class="app-promo-close" aria-label="Hide the app banner">×</button>';
+  box.querySelector(".app-promo-close").addEventListener("click",()=>{
+    box.hidden=true;
+    try{ localStorage.setItem(key,ver); }catch(e){}
+  });
+  box.hidden=false;
+})();
+
 /* Structured data (schema.org ItemList of gyms), built from DATA so it always
    matches gyms.json. Injected at runtime; Google renders JS. */
 (function(){
