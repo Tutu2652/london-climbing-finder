@@ -1,7 +1,7 @@
 window.CLIMBING_DATA = {
   "_meta": {
     "currency": "GBP",
-    "last_research_date": "2026-12-08",
+    "last_research_date": "2026-12-11",
     "android_app": {
       "version_code": 5,
       "version_name": "0.5",
@@ -2673,38 +2673,7 @@ window.CLIMBING_DATA = {
       "id": "gantry",
       "name": "Gantry Climbing",
       "calendar_name": "Gantry",
-      "notice": "December hours (gym website, 7 Dec 2026): Mon–Fri 2–10pm, Sat–Sun 9am–7pm. Check before you go.",
-      "temporary_hours": {
-        "Mon": [
-          "14:00",
-          "22:00"
-        ],
-        "Tue": [
-          "14:00",
-          "22:00"
-        ],
-        "Wed": [
-          "14:00",
-          "22:00"
-        ],
-        "Thu": [
-          "14:00",
-          "22:00"
-        ],
-        "Fri": [
-          "14:00",
-          "22:00"
-        ],
-        "Sat": [
-          "09:00",
-          "19:00"
-        ],
-        "Sun": [
-          "09:00",
-          "19:00"
-        ]
-      },
-      "about": "A brand-new, non-profit independent gym at Canada Water, built around community and aiming to make climbing affordable for everyone, with a fairer-access scheme and a dedicated kids' wall.",
+      "about": "A brand-new, non-profit independent gym at Canada Water, built around community and aiming to make climbing affordable for everyone, with a fairer-access scheme and a dedicated kids' wall. Full opening hours begin on 2 January 2027. Adults-only hours are 6–10pm on weekdays and 4–7pm at weekends. From 24 December 2026 through 1 January 2027, adults-only hours are 4–6pm on days the gym is open.",
       "brand": "Independent",
       "type": "bouldering",
       "area": "Canada Water / Surrey Quays",
@@ -2826,7 +2795,89 @@ window.CLIMBING_DATA = {
           ],
           "source": "https://gantryclimbing.com/"
         }
-      ]
+      ],
+      "date_hours": {
+        "2026-12-07": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-08": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-09": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-10": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-11": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-14": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-15": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-16": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-17": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-18": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-21": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-22": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-23": [
+          "14:00",
+          "22:00"
+        ],
+        "2026-12-24": [
+          "10:00",
+          "18:00"
+        ],
+        "2026-12-25": [],
+        "2026-12-26": [],
+        "2026-12-27": [
+          "10:00",
+          "18:00"
+        ],
+        "2026-12-28": [
+          "10:00",
+          "18:00"
+        ],
+        "2026-12-29": [
+          "10:00",
+          "18:00"
+        ],
+        "2026-12-30": [
+          "10:00",
+          "18:00"
+        ],
+        "2026-12-31": [
+          "10:00",
+          "18:00"
+        ],
+        "2027-01-01": []
+      },
+      "date_hours_source": "Gantry Climbing Team’s Opening Hours Update, supplied 2026-12-11"
     },
     {
       "id": "blocfit",

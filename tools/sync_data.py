@@ -189,9 +189,13 @@ def slot_events(gyms, slot, variant, counter, dtstamp):
             for g in gyms)
         counter[0] += 1
         start_date = first_weekday_on_or_after(ANCHOR, day)
-        lines = ["BEGIN:VEVENT",
-                 "UID:cld-%s-%s-%d@londonclimbingfinder" % (variant, uid_id, counter[0]),
-                 "DTSTAMP:%s" % dtstamp]
+        header = ["BEGIN:VEVENT",
+                  "UID:cld-%s-%s-%d@londonclimbingfinder" % (variant, uid_id, counter[0]),
+                  "DTSTAMP:%s" % dtstamp]
+        details = ["SUMMARY:%s" % ics_escape(title), "DESCRIPTION:%s" % ics_escape(description)]
+        if location:
+            details.append("LOCATION:%s" % ics_escape(location))
+        lines = header.copy()
         if all_day:
             lines.append("DTSTART;VALUE=DATE:%s" % start_date.strftime("%Y%m%d"))
             lines.append("DTEND;VALUE=DATE:%s" %
@@ -209,12 +213,24 @@ def slot_events(gyms, slot, variant, counter, dtstamp):
             else:
                 lines.append("EXDATE:%s" % ",".join(
                     "%sT%s00" % (d.strftime("%Y%m%d"), slot["start"].replace(":", "")) for d in skip))
-        lines.append("SUMMARY:%s" % ics_escape(title))
-        lines.append("DESCRIPTION:%s" % ics_escape(description))
-        if location:
-            lines.append("LOCATION:%s" % ics_escape(location))
-        lines.append("END:VEVENT")
-        events.append(lines)
+        events.append(lines + details + ["END:VEVENT"])
+
+        # A timed deal can still run on a shortened day. Override just that occurrence.
+        if not all_day and len(gyms) == 1:
+            for iso, hours in sorted((gyms[0].get("date_hours") or {}).items()):
+                date = dt.date.fromisoformat(iso)
+                if not hours or date < start_date or WEEKDAYS[date.weekday()] != day:
+                    continue
+                start = max(slot["start"], hours[0])
+                end = min(slot["end"], hours[1])
+                if start >= end or (start, end) == (slot["start"], slot["end"]):
+                    continue
+                day_stamp = date.strftime("%Y%m%d")
+                events.append(header + [
+                    "RECURRENCE-ID:%sT%s00" % (day_stamp, slot["start"].replace(":", "")),
+                    "DTSTART:%sT%s00" % (day_stamp, start.replace(":", "")),
+                    "DTEND:%sT%s00" % (day_stamp, end.replace(":", "")),
+                ] + details + ["END:VEVENT"])
     return events
 
 

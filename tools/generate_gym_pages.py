@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate crawlable, no-JavaScript detail pages for every gym."""
 
+import datetime as dt
 import html
 import json
 import os
@@ -9,7 +10,7 @@ import sys
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from london_climbing_prices import WEEKDAYS, week_bands  # noqa: E402
+from london_climbing_prices import WEEKDAYS, dated_hours_summary, week_bands  # noqa: E402
 
 
 SITE = "https://london-climbing-finder.pages.dev"
@@ -303,6 +304,8 @@ def gym_page(data, gym):
     if gym.get("temporarily_closed"):
         about = '<p class="closed-notice"><strong>%s</strong></p>' % esc(gym["temporarily_closed"]) + about
     hours_title = "Opening hours (temporary)" if gym.get("temporary_hours") else "Opening hours"
+    special = dated_hours_summary(gym, dt.date.fromisoformat(data["_meta"]["last_research_date"]))
+    date_hours = '<h3>Date-specific hours</h3><p>%s</p>' % esc(special) if special else ""
     passes = esc(gym.get("passes") or "Not publicly listed")
     verified_label = "Official price source checked" if gym.get("verified") else "Needs verification"
     week, week_script = week_section(gym)
@@ -344,7 +347,7 @@ table{{border-collapse:collapse;width:100%}}th,td{{padding:7px 10px;border-botto
 <section><h2>Membership and passes</h2><dl><dt>Adult monthly</dt><dd>{monthly}</dd><dt>Concession monthly</dt><dd>{conc_monthly}</dd><dt>Multi-visit</dt><dd>{passes}</dd></dl></section></div>
 {week}<section><h2>Off-peak and recurring deals</h2><ul>{deals}</ul></section>{student}{promos}
 <section><h2>Address and facilities</h2><p><strong>{address}</strong></p><p>{facilities}</p></section>
-<section><h2>{hours_title}</h2><table><tbody>{hours}</tbody></table></section>{classes}
+<section><h2>{hours_title}</h2><table><tbody>{hours}</tbody></table>{date_hours}</section>{classes}
 </main><footer><p>Independent comparison data from <a href="../../index.html">London Climbing Finder</a>. <a href="{website}" rel="noopener">Visit {name}'s official website</a>.</p></footer>{week_js}</body></html>
 """.format(
         name=esc(gym["name"]), logo=logo_tile(gym), description=esc(description), page_url=page_url, site=SITE,
@@ -356,7 +359,8 @@ table{{border-collapse:collapse;width:100%}}th,td{{padding:7px 10px;border-botto
         registration=money(gym.get("registration_fee")), monthly=money(membership.get("full_monthly")),
         conc_monthly=money(membership.get("concession_monthly")), passes=passes, deals=deal_items(gym),
         student=student, promos=promo_items(data, gym), address=esc(gym.get("address") or gym.get("postcode")),
-        hours=hours_rows(gym), hours_title=hours_title, classes=classes, website=esc(gym.get("website")),
+        hours=hours_rows(gym), hours_title=hours_title, date_hours=date_hours,
+        classes=classes, website=esc(gym.get("website")),
         week=week, week_css=WEEK_CSS if week_script else "\n", week_js=WEEK_JS if week_script else "",
     )
 

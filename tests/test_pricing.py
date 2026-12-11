@@ -34,8 +34,12 @@ TEST_DATES = [
     "2026-07-11",  # Sat
     "2026-07-12",  # Sun
     "2026-08-31",  # Mon, bank holiday
+    "2026-12-18",  # Fri, Gantry opens at 14:00 in December
     "2026-12-24",  # Thu, Mile End shut (date_hours)
+    "2026-12-25",  # Fri, Gantry shut on Christmas Day
+    "2026-12-27",  # Sun, Gantry closes at 18:00 during Sunday Slayer
     "2026-12-31",  # Thu, Mile End 10:00-18:00 (date_hours)
+    "2027-01-04",  # Mon, Gantry opens at 10:00 under its regular hours
 ]
 DISCOUNT_PROFILES = [
     ["blue_light"],
@@ -72,6 +76,30 @@ class GoldenTests(unittest.TestCase):
         # Castle's off-peak window is concession-only: adults pay peak all day.
         price, label = self.price("castle", "2026-07-08", "10:00", conc=False)
         self.assertEqual((price, label), (18.0, "peak"))
+
+    def test_gantry_december_festive_and_regular_hours(self):
+        gantry = GYM["gantry"]
+        schedules = {
+            "2026-12-18": ["14:00", "22:00"],
+            "2026-12-20": ["09:00", "19:00"],
+            "2026-12-24": ["10:00", "18:00"],
+            "2026-12-25": None,
+            "2026-12-26": None,
+            "2026-12-27": ["10:00", "18:00"],
+            "2026-12-28": ["10:00", "18:00"],
+            "2026-12-29": ["10:00", "18:00"],
+            "2026-12-30": ["10:00", "18:00"],
+            "2026-12-31": ["10:00", "18:00"],
+            "2027-01-01": None,
+            "2027-01-02": ["09:00", "19:00"],
+            "2027-01-04": ["10:00", "22:00"],
+        }
+        for iso, hours in schedules.items():
+            with self.subTest(date=iso):
+                self.assertEqual(LCP.hours_on(gantry, dt.date.fromisoformat(iso)), hours)
+        self.assertEqual(self.price("gantry", "2026-12-27", "15:00")[0], 8)
+        self.assertIsNone(self.price("gantry", "2026-12-27", "18:00")[0])
+        self.assertEqual(self.price("gantry", "2027-01-03", "18:00")[0], 8)
 
     def test_castle_concession_offpeak(self):
         price, label = self.price("castle", "2026-07-08", "10:00", conc=True)
@@ -720,6 +748,18 @@ class DealCalendar(unittest.TestCase):
         self.assertIn("EXDATE:20260709T070000", ics)
         self.assertNotIn("EXDATE", self.sync.build_ics(
             {**self.raw, "gyms": [x for x in self.raw["gyms"] if "date_hours" not in x]}, "all"))
+
+    def test_sunday_slayer_ends_at_festive_closing_time(self):
+        for variant in ("all", "no-student"):
+            with self.subTest(variant=variant):
+                gantry = [event for event in self.sync.build_ics(self.raw, variant).split("BEGIN:VEVENT")
+                          if "SUMMARY:Gantry £8\r\n" in event]
+                recurring, festive = gantry
+                self.assertIn("RRULE:FREQ=WEEKLY;BYDAY=SU", recurring)
+                self.assertRegex(recurring, r"DTEND:\d{8}T190000")
+                self.assertIn("RECURRENCE-ID:20261227T150000", festive)
+                self.assertIn("DTSTART:20261227T150000", festive)
+                self.assertIn("DTEND:20261227T180000", festive)
 
 
 if __name__ == "__main__":
