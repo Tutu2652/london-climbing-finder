@@ -26,6 +26,7 @@ DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20240105
 DTEND;VALUE=DATE:20240106
 RRULE:FREQ=WEEKLY;BYDAY=FR
+EXDATE;VALUE=DATE:20261225,20270101
 SUMMARY:CD Bermondsey £5 Student
 DESCRIPTION:Student Saver (concession): £5.00. Students/concession only (
  ID). https://climbingdistrict.uk/pricing/
@@ -50,6 +51,7 @@ DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20240105
 DTEND;VALUE=DATE:20240106
 RRULE:FREQ=WEEKLY;BYDAY=FR
+EXDATE;VALUE=DATE:20261225,20270101
 SUMMARY:CD Tottenham £5 Student
 DESCRIPTION:Student Saver (concession): £5.00. Students/concession only (
  ID). https://climbingdistrict.uk/climbing-gym/tottenham-hale/
@@ -62,6 +64,7 @@ DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20240105
 DTEND;VALUE=DATE:20240106
 RRULE:FREQ=WEEKLY;BYDAY=FR
+EXDATE;VALUE=DATE:20261225,20270101
 SUMMARY:CD London Fields £5 Student
 DESCRIPTION:Student Saver (concession): £5.00. Students/concession only (
  ID). https://climbingdistrict.uk/pricing/
@@ -326,6 +329,7 @@ DTSTAMP:20261211T000000Z
 DTSTART:20240105T060000
 DTEND:20240105T160000
 RRULE:FREQ=WEEKLY;BYDAY=FR
+EXDATE:20261225T060000
 SUMMARY:Font £10.50 Student
 DESCRIPTION:Student Saver (concession): £10.50. Students/concession only 
  (ID).\nFont Wandsworth: https://www.the-font.co.uk/wandsworth/prices\nFon
@@ -339,6 +343,7 @@ DTSTAMP:20261211T000000Z
 DTSTART:20240106T160000
 DTEND:20240106T235900
 RRULE:FREQ=WEEKLY;BYDAY=SA
+EXDATE:20261226T160000
 SUMMARY:Font £10.50 Student
 DESCRIPTION:Student Saver (concession): £10.50. Students/concession only 
  (ID).\nFont Wandsworth: https://www.the-font.co.uk/wandsworth/prices\nFon
@@ -510,6 +515,7 @@ DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20240105
 DTEND;VALUE=DATE:20240106
 RRULE:FREQ=WEEKLY;BYDAY=FR
+EXDATE;VALUE=DATE:20261225
 SUMMARY:Rhino £9.50 Student
 DESCRIPTION:Student Friday (concession\, incl. shoes): £9.50. Students/co
  ncession only (ID). https://rhinoboulder.co.uk/climbing-prices/
