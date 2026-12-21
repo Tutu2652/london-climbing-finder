@@ -723,6 +723,9 @@ class DealCalendar(unittest.TestCase):
     def titles(self, data):
         return re.findall(r"^SUMMARY:(.*)\r$", self.sync.build_ics(data, "all"), re.M)
 
+    def events(self, data):
+        return self.sync.build_ics(data, "all").split("BEGIN:VEVENT")[1:]
+
     def test_matching_font_deals_share_one_event_per_day(self):
         titles = self.titles(self.raw)
         self.assertEqual(titles.count("Font £10.50 Student"), 7)
@@ -733,7 +736,10 @@ class DealCalendar(unittest.TestCase):
         font = [g for g in data["gyms"] if g.get("calendar_group") == "Font"]
         font[0]["magic_slots"][0]["price"] = 11.0
         titles = self.titles(data)
-        self.assertEqual(titles.count("%s £11 Student" % font[0]["calendar_name"]), 5)
+        # Count the weekly events only: a gym on its own also gets one-off
+        # overrides for days with shortened date_hours (e.g. Christmas Eve).
+        weekly = [t for t, ev in zip(titles, self.events(data)) if "RECURRENCE-ID" not in ev]
+        self.assertEqual(weekly.count("%s £11 Student" % font[0]["calendar_name"]), 5)
         self.assertEqual(titles.count("Font £10.50 Student"), 7)
 
     def test_dated_closures_skip_calendar_days(self):
